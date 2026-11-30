@@ -1,0 +1,8 @@
+data
+test
+.git
+.claude
+.env
+*.db
+*.db-*
+node_modules

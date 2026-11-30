@@ -1,0 +1,17 @@
+{
+  "name": "crm-farmanext",
+  "version": "1.0.0",
+  "description": "CRM empresarial: ventas, clasificación de leads, compradores fijos y seguimientos post-compra automáticos.",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --no-warnings server/index.js",
+    "dev": "node --no-warnings --watch server/index.js",
+    "seed": "node --no-warnings server/seed.js",
+    "backup": "node --no-warnings -e \"console.log(require('./server/index').backup())\"",
+    "test": "node --no-warnings --test test/*.test.js"
+  }
+}
