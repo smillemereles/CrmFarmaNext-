@@ -1,0 +1,33 @@
+# Una instancia (y una base de datos aislada) por empresa.
+# Para sumar una empresa: copie un bloque, cambie nombre, puerto, volumen y credenciales.
+# Copie .env.example a .env y complete las contraseñas antes de levantar.
+services:
+  farmanext:
+    build: .
+    restart: unless-stopped
+    ports: ["3001:3000"]
+    environment:
+      CRM_COMPANY_NAME: "FarmaNext"
+      CRM_CURRENCY: "USD"   # código ISO: PYG, ARS, USD…
+      CRM_DEMO: "0"
+      CRM_ADMIN_EMAIL: "${FARMANEXT_ADMIN_EMAIL}"
+      CRM_ADMIN_PASSWORD: "${FARMANEXT_ADMIN_PASSWORD}"
+      CRM_SECURE_COOKIE: "1"
+    volumes: ["farmanext-data:/data"]
+
+  # empresa2:
+  #   build: .
+  #   restart: unless-stopped
+  #   ports: ["3002:3000"]
+  #   environment:
+  #     CRM_COMPANY_NAME: "Empresa 2"
+  #     CRM_CURRENCY: "USD"
+  #     CRM_DEMO: "0"
+  #     CRM_ADMIN_EMAIL: "${EMPRESA2_ADMIN_EMAIL}"
+  #     CRM_ADMIN_PASSWORD: "${EMPRESA2_ADMIN_PASSWORD}"
+  #     CRM_SECURE_COOKIE: "1"
+  #   volumes: ["empresa2-data:/data"]
+
+volumes:
+  farmanext-data:
+  # empresa2-data:
