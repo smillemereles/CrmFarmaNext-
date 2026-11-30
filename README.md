@@ -59,7 +59,25 @@ Usuarios de la demostración (`npm run demo`): admins `admin@`, `laura@`, `rober
 | **Buscador ⌘K** | Ir a cualquier sección o abrir clientes y leads desde el teclado. |
 | **Marca propia** | Nombre, logo, color, moneda, segmentos, fuentes de leads y formas de pago por empresa. Tema oscuro y claro. |
 
-## Publicarlo en internet (modo plataforma)
+## Publicarlo en Railway (sin Terminal)
+
+El repositorio ya trae `railway.json` y `Dockerfile`: Railway construye y publica solo.
+
+1. En [railway.com](https://railway.com) → **New Project** → **Deploy from GitHub repo** → elegir este repositorio.
+2. En el servicio → **Settings → Source**: rama `saas-east-dev` (o la rama que se publique).
+3. Clic derecho sobre el servicio → **Attach Volume** → *Mount path*: `/data` (ahí se guardan empresas, ventas y sesiones de WhatsApp).
+4. **Variables** → *Raw Editor* → pegar y completar:
+   ```
+   PLATFORM_ADMIN_EMAIL=owner@east.dev
+   PLATFORM_ADMIN_PASSWORD=una-clave-larga-y-unica
+   PLATFORM_CONTACT_EMAIL=hola@east.dev
+   RAILWAY_RUN_UID=0
+   ```
+5. **Settings → Networking → Generate Domain** (o *Custom Domain* para usar su dominio).
+
+En Railway el CRM arranca solo en modo plataforma y guarda todo en el volumen. Si falta el volumen, la clave de la consola o el permiso de escritura, los **Deploy Logs** lo explican en español. Use **una sola réplica**: los datos y las sesiones de WhatsApp viven en un único disco.
+
+## Publicarlo en un servidor propio (VPS)
 
 Necesita un servidor Linux con Docker (un VPS de 2 GB alcanza para empezar) y un dominio, por ejemplo `crm.east.dev`, apuntando a la IP del servidor.
 

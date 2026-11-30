@@ -13,9 +13,31 @@ const fs = require('node:fs');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { DatabaseSync } = require('node:sqlite');
 
-const SAAS = process.env.CRM_MODE === 'saas';
-const DATA_DIR = process.env.CRM_DATA_DIR || path.join(__dirname, '..', 'data');
-const DB_PATH = process.env.CRM_DB || path.join(DATA_DIR, 'crm.db');
+// En Railway: modo plataforma por defecto y los datos en el disco persistente (volumen) que Railway monta.
+const ON_RAILWAY = !!process.env.RAILWAY_ENVIRONMENT;
+const SAAS = process.env.CRM_MODE ? process.env.CRM_MODE === 'saas' : ON_RAILWAY;
+const DATA_DIR = process.env.CRM_DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, '..', 'data');
+const DB_PATH = process.env.CRM_DB && !process.env.RAILWAY_VOLUME_MOUNT_PATH ? process.env.CRM_DB : path.join(DATA_DIR, 'crm.db');
+
+/** Comprueba al arrancar que se puede guardar información; si no, explica qué falta en vez de un error técnico. */
+function checkDataDir() {
+  if (process.env.CRM_DB === ':memory:' && !SAAS) return;
+  if (ON_RAILWAY && !process.env.RAILWAY_VOLUME_MOUNT_PATH && !process.env.CRM_DATA_DIR) {
+    console.warn('\n⚠️  ATENCIÓN: este servicio de Railway no tiene un disco (Volume). Los datos se BORRAN en cada actualización.');
+    console.warn('   En Railway: clic derecho sobre el servicio → Attach Volume → Mount path: /data\n');
+  }
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const probe = path.join(DATA_DIR, '.escritura-ok');
+    fs.writeFileSync(probe, String(Date.now()));
+    fs.unlinkSync(probe);
+  } catch (e) {
+    console.error(`\n❌ No se puede guardar información en ${DATA_DIR} (${e.code || e.message}).`);
+    if (ON_RAILWAY) console.error('   En Railway agregue la variable RAILWAY_RUN_UID con el valor 0 (permiso para escribir en el disco) y vuelva a desplegar.\n');
+    process.exit(1);
+  }
+}
+checkDataDir();
 
 const als = new AsyncLocalStorage();
 const openDbs = new Map();

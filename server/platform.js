@@ -167,7 +167,11 @@ function consoleCredentials() {
   const email = process.env.PLATFORM_ADMIN_EMAIL;
   const pass = process.env.PLATFORM_ADMIN_PASSWORD;
   if (email && pass) return { email, hash: hashPassword(pass) };
-  if (process.env.NODE_ENV === 'production') return null; // en producción exige credenciales explícitas
+  if (process.env.NODE_ENV === 'production') {
+    // En producción exige credenciales explícitas.
+    console.warn('\n⚠️  La consola /platform está DESACTIVADA: defina las variables PLATFORM_ADMIN_EMAIL y PLATFORM_ADMIN_PASSWORD.\n');
+    return null;
+  }
   return { email: 'owner@east.dev', hash: hashPassword('east-dev-1234'), dev: true };
 }
 const CONSOLE = consoleCredentials();
