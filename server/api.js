@@ -1,5 +1,6 @@
 'use strict';
-const { db, getSettings, setSetting, tx, audit } = require('./db');
+const { db, getSettings, setSetting, tx, audit, SAAS } = require('./db');
+const platform = () => require('./platform'); // solo en modo SaaS
 const { createRouter, HttpError } = require('./http');
 const auth = require('./auth');
 const svc = require('./services');
@@ -69,7 +70,8 @@ function registerLoginFail(key) {
   if (loginFails.size > 10000) loginFails.clear();
 }
 
-api.post('/api/login', ({ body, res, req }) => {
+api.post('/api/login', (ctx) => {
+  const { body, res, req } = ctx;
   const rateKey = `${req.socket.remoteAddress}|${String(body.email || '').toLowerCase()}`;
   checkLoginRate(rateKey);
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(body.email || '').trim());
@@ -79,22 +81,26 @@ api.post('/api/login', ({ body, res, req }) => {
   }
   loginFails.delete(rateKey);
   const { token, maxAge } = auth.createSession(user.id);
-  const secure = process.env.CRM_SECURE_COOKIE === '1' || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-  res.setHeader('set-cookie', `crm_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure}`);
+  if (SAAS) {
+    platform().setTenantCookies(res, req, ctx.tenant.slug, token, maxAge);
+  } else {
+    const secure = process.env.CRM_SECURE_COOKIE === '1' || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    res.setHeader('set-cookie', `crm_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure}`);
+  }
   audit(user.id, 'login', 'user', user.id);
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 });
 
 api.post('/api/logout', ({ user, res }) => {
   if (user) auth.destroySession(user.token);
-  res.setHeader('set-cookie', 'crm_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
+  res.setHeader('set-cookie', ['crm_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0', 'crm_tenant=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0']);
   return { ok: true };
 });
 
-api.get('/api/me', ({ user }) => {
+api.get('/api/me', ({ user, tenant }) => {
   const { token, ...u } = user;
   const st = getSettings();
-  return { user: u, settings: publicSettings(st) };
+  return { user: u, settings: publicSettings(st), tenant: tenant ? platform().tenantInfo(tenant) : null };
 });
 
 /** Datos de marca visibles antes de iniciar sesión (pantalla de login). */
@@ -164,13 +170,19 @@ api.get('/api/dashboard', ({ user }) => {
 // ---------- Usuarios ----------
 api.get('/api/users', () => db.prepare('SELECT id, name, email, role, active, created_at FROM users ORDER BY name').all());
 
-api.post('/api/users', adminOnly, ({ body, user }) => {
+api.post('/api/users', adminOnly, ({ body, user, tenant }) => {
   const role = ['admin', 'gerente', 'vendedor'].includes(body.role) ? body.role : 'vendedor';
   if (String(body.password || '').length < 8) throw new HttpError(400, 'La contraseña debe tener al menos 8 caracteres');
+  const maxUsers = Number(getSettings().max_users) || 0;
+  if (maxUsers && db.prepare('SELECT COUNT(*) n FROM users WHERE active = 1').get().n >= maxUsers) {
+    throw new HttpError(402, `Su plan permite hasta ${maxUsers} usuarios activos. Desactive uno o mejore el plan.`);
+  }
+  if (SAAS) platform().assertEmailAvailable(str(body.email, 200) || '', tenant.slug);
   try {
     const r = db.prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
       .run(need(str(body.name, 120), 'Nombre'), need(str(body.email, 200), 'Email'), auth.hashPassword(body.password), role);
     audit(user.id, 'crear', 'user', Number(r.lastInsertRowid), { role });
+    if (SAAS) platform().indexUser(str(body.email, 200), tenant.slug);
     return { id: Number(r.lastInsertRowid) };
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) throw new HttpError(409, 'Ya existe un usuario con ese email');
@@ -178,8 +190,14 @@ api.post('/api/users', adminOnly, ({ body, user }) => {
   }
 });
 
-api.put('/api/users/:id', adminOnly, ({ body, params, user }) => {
+api.put('/api/users/:id', adminOnly, ({ body, params, user, tenant }) => {
   const u = getOr404('SELECT * FROM users WHERE id = ?', params.id, 'Usuario');
+  const newEmail = str(body.email, 200) || u.email;
+  if (SAAS) platform().assertEmailAvailable(newEmail, tenant.slug, u.email);
+  const maxUsers = Number(getSettings().max_users) || 0;
+  if (maxUsers && !u.active && body.active && db.prepare('SELECT COUNT(*) n FROM users WHERE active = 1').get().n >= maxUsers) {
+    throw new HttpError(402, `Su plan permite hasta ${maxUsers} usuarios activos.`);
+  }
   const role = ['admin', 'gerente', 'vendedor'].includes(body.role) ? body.role : u.role;
   const active = body.active == null ? u.active : body.active ? 1 : 0;
   if (u.id === user.id && (role !== 'admin' || !active)) throw new HttpError(400, 'No puede quitarse permisos de administrador a sí mismo');
@@ -190,6 +208,7 @@ api.put('/api/users/:id', adminOnly, ({ body, params, user }) => {
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(auth.hashPassword(body.password), u.id);
   }
   if (!active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+  if (SAAS) platform().indexUser(newEmail, tenant.slug, u.email);
   audit(user.id, 'editar', 'user', u.id, { role, active });
   return { ok: true };
 });
@@ -650,10 +669,17 @@ api.post('/api/followups/bulk-send', async ({ body, user }) => {
     if (!f) { results.push({ id, ok: false, error: 'No está pendiente' }); continue; }
     try {
       const r = await sendFollowup(f, { channel: body.channel, template_id: body.template_id }, user.id);
-      results.push({ id, ok: r.status === 'enviado', error: r.error, wa_link: r.wa_link });
+      results.push({ id, ok: r.status === 'enviado', manual: r.status === 'manual', error: r.error, message_id: r.id, manual_link: r.manual_link, channel: r.channel, client_name: r.client_name });
     } catch (e) { results.push({ id, ok: false, error: e.message }); }
   }
-  return { sent: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
+  return { sent: results.filter((r) => r.ok).length, manual: results.filter((r) => r.manual).length, failed: results.filter((r) => !r.ok && !r.manual).length, results };
+});
+
+/** Confirmar que un mensaje preparado "a mano" (WhatsApp Web / correo) se envió. */
+api.post('/api/messages/:id/confirm', ({ params, user }) => {
+  const m = getOr404('SELECT id, user_id FROM messages WHERE id = ?', params.id, 'Mensaje');
+  if (!isManager(user) && m.user_id !== user.id) throw new HttpError(403, 'Solo quien preparó el mensaje o un supervisor puede confirmarlo');
+  return svc.confirmManualMessage(m.id, user.id);
 });
 
 api.post('/api/followups/:id/skip', ({ params, user }) => {
@@ -718,7 +744,11 @@ api.put('/api/settings', adminOnly, ({ body, user }) => {
     if (k === 'webhook_url' && v && !/^https?:\/\//.test(v)) throw new HttpError(400, 'La URL del webhook debe empezar con http(s)://');
     if (k === 'currency' && !/^[A-Z]{3}$/.test(v)) throw new HttpError(400, 'Moneda inválida (use código ISO, ej. USD, PYG, ARS)');
     if (k === 'brand_color' && !/^#[0-9a-fA-F]{6}$/.test(v)) throw new HttpError(400, 'Color inválido (formato #RRGGBB)');
-    if (k === 'logo_url' && v && !/^(https?:\/\/|\/)/.test(v)) throw new HttpError(400, 'El logo debe ser una URL http(s)');
+    if (k === 'logo_url' && v) {
+      const isData = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+      if (!isData && !/^(https?:\/\/|\/)/.test(v)) throw new HttpError(400, 'El logo debe ser una imagen PNG, JPG o WebP');
+      if (v.length > 400000) throw new HttpError(400, 'El logo es muy pesado (máximo 300 KB)');
+    }
     if (k === 'company_name' && !v) throw new HttpError(400, 'El nombre de la empresa es obligatorio');
     setSetting(k, v);
   }

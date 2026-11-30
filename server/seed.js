@@ -46,19 +46,19 @@ function seed() {
     return;
   }
   const adminPass = process.env.CRM_ADMIN_PASSWORD || 'admin1234';
-  db.prepare("UPDATE settings SET value = 'FarmaNext' WHERE key = 'company_name' AND value = 'Mi Empresa'").run();
+  db.prepare("UPDATE settings SET value = 'Distribuidora Demo' WHERE key = 'company_name'").run();
   tx(() => {
     const insUser = db.prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
-    const admin = Number(insUser.run('Administrador', 'admin@crm.local', hashPassword(adminPass), 'admin').lastInsertRowid);
+    const admin = Number(insUser.run('Administrador', 'admin@demo.local', hashPassword(adminPass), 'admin').lastInsertRowid);
     const demoPass = hashPassword('vendedor1234');
     // 4 administradores en total (supervisan todos los chats y ventas)
-    const gerente = Number(insUser.run('Laura Benítez', 'laura@crm.local', hashPassword(adminPass), 'admin').lastInsertRowid);
-    insUser.run('Roberto Sosa', 'roberto@crm.local', hashPassword(adminPass), 'admin');
-    insUser.run('Patricia Ríos', 'patricia@crm.local', hashPassword(adminPass), 'admin');
+    const gerente = Number(insUser.run('Laura Benítez', 'laura@demo.local', hashPassword(adminPass), 'admin').lastInsertRowid);
+    insUser.run('Roberto Sosa', 'roberto@demo.local', hashPassword(adminPass), 'admin');
+    insUser.run('Patricia Ríos', 'patricia@demo.local', hashPassword(adminPass), 'admin');
     const sellers = [
-      Number(insUser.run('Carla Gómez', 'carla@crm.local', demoPass, 'vendedor').lastInsertRowid),
-      Number(insUser.run('María Fernández', 'maria@crm.local', demoPass, 'vendedor').lastInsertRowid),
-      Number(insUser.run('Belén Acosta', 'belen@crm.local', demoPass, 'vendedor').lastInsertRowid),
+      Number(insUser.run('Carla Gómez', 'carla@demo.local', demoPass, 'vendedor').lastInsertRowid),
+      Number(insUser.run('María Fernández', 'maria@demo.local', demoPass, 'vendedor').lastInsertRowid),
+      Number(insUser.run('Belén Acosta', 'belen@demo.local', demoPass, 'vendedor').lastInsertRowid),
     ];
 
     // Números de WhatsApp Business en modo simulado (sin token). Se conectan a Meta desde Configuración > WhatsApp.
@@ -151,8 +151,8 @@ function seed() {
   const created = generateFollowups();
   seedChats();
   console.log(`Datos de ejemplo cargados (${created} seguimientos pendientes).`);
-  console.log(`  Admins:     admin@, laura@, roberto@, patricia@crm.local / ${adminPass}`);
-  console.log('  Vendedoras: carla@, maria@, belen@crm.local / vendedor1234');
+  console.log(`  Admins:     admin@, laura@, roberto@, patricia@demo.local / ${adminPass}`);
+  console.log('  Vendedoras: carla@, maria@, belen@demo.local / vendedor1234');
 }
 
 function seedChats() {
@@ -185,4 +185,4 @@ function seedChats() {
 }
 
 if (require.main === module) seed();
-module.exports = { seed, bootstrap };
+module.exports = { seed, bootstrap, insertDefaultTemplates };

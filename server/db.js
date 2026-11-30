@@ -1,14 +1,91 @@
 'use strict';
+/**
+ * Acceso a datos multi-empresa.
+ *
+ * Cada empresa (tenant) tiene su PROPIO archivo SQLite: aislamiento total, backups y bajas independientes.
+ * `db` es un proxy que apunta a la base de la empresa de la petición en curso (AsyncLocalStorage),
+ * así el resto del código usa `db.prepare(...)` sin saber de empresas.
+ *
+ * Modo simple (por defecto): una sola base en CRM_DB.  Modo SaaS (CRM_MODE=saas): una base por empresa.
+ */
 const path = require('node:path');
 const fs = require('node:fs');
+const { AsyncLocalStorage } = require('node:async_hooks');
 const { DatabaseSync } = require('node:sqlite');
 
-const DB_PATH = process.env.CRM_DB || path.join(__dirname, '..', 'data', 'crm.db');
-if (DB_PATH !== ':memory:') fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const SAAS = process.env.CRM_MODE === 'saas';
+const DATA_DIR = process.env.CRM_DATA_DIR || path.join(__dirname, '..', 'data');
+const DB_PATH = process.env.CRM_DB || path.join(DATA_DIR, 'crm.db');
 
-const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+const als = new AsyncLocalStorage();
+const openDbs = new Map();
+const schemaHooks = [];
 
+function openDatabase(file) {
+  if (openDbs.has(file)) return openDbs.get(file);
+  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+  const d = new DatabaseSync(file);
+  d.__file = file;
+  d.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  initBaseSchema(d);
+  for (const hook of schemaHooks) hook(d);
+  openDbs.set(file, d);
+  return d;
+}
+
+/** Cierra la base (vuelca el WAL al archivo principal) para poder moverla o archivarla. */
+function closeDatabase(file) {
+  const d = openDbs.get(file);
+  if (!d) return;
+  try { d.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* base ya cerrada */ }
+  d.close();
+  openDbs.delete(file);
+}
+
+/** Registra tablas extra (ej. WhatsApp) que deben existir en todas las bases, abiertas o futuras. */
+function onSchema(hook) {
+  schemaHooks.push(hook);
+  for (const d of openDbs.values()) hook(d);
+}
+
+function currentDb() {
+  const store = als.getStore();
+  if (store?.db) return store.db;
+  if (SAAS) throw new Error('Sin empresa seleccionada para esta operación');
+  return openDatabase(DB_PATH);
+}
+
+/** Ejecuta `fn` con la base de datos indicada como "actual". */
+function runWithDb(database, fn) {
+  return als.run({ db: database }, fn);
+}
+
+const db = new Proxy({}, {
+  get(_, key) {
+    const d = currentDb();
+    const v = d[key];
+    return typeof v === 'function' ? v.bind(d) : v;
+  },
+});
+
+// Todo lo que cambia entre empresas vive acá (editable desde Configuración), no en el código.
+const DEFAULT_SETTINGS = {
+  company_name: process.env.CRM_COMPANY_NAME || 'Mi Empresa',
+  currency: process.env.CRM_CURRENCY || 'USD',
+  brand_color: process.env.CRM_BRAND_COLOR || '#8fb0cc',
+  logo_url: '',
+  segments: 'Farmacia, Clínica, Hospital, Distribuidor, Laboratorio, Consumidor final',
+  lead_sources: 'Web, Referido, Evento, Redes sociales, Llamada en frío, Cliente existente, WhatsApp, Licitación',
+  payment_methods: 'Efectivo, Transferencia, Tarjeta, Crédito 30 días, Crédito 60 días',
+  followup_days: '30',
+  followup_lookback_days: '30',
+  fixed_min_purchases: '3',
+  fixed_window_days: '180',
+  message_provider: 'simulado',
+  webhook_url: '',
+};
+
+function initBaseSchema(db) {
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -159,24 +236,9 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 `);
 
-// Todo lo que cambia entre empresas vive acá (editable desde Configuración), no en el código.
-const DEFAULT_SETTINGS = {
-  company_name: process.env.CRM_COMPANY_NAME || 'Mi Empresa',
-  currency: process.env.CRM_CURRENCY || 'USD',
-  brand_color: '#0f766e',
-  logo_url: '',
-  segments: 'Farmacia, Clínica, Hospital, Distribuidor, Laboratorio, Consumidor final',
-  lead_sources: 'Web, Referido, Evento, Redes sociales, Llamada en frío, Cliente existente, WhatsApp, Licitación',
-  payment_methods: 'Efectivo, Transferencia, Tarjeta, Crédito 30 días, Crédito 60 días',
-  followup_days: '30',
-  followup_lookback_days: '30',
-  fixed_min_purchases: '3',
-  fixed_window_days: '180',
-  message_provider: 'simulado',
-  webhook_url: '',
-};
-const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
-for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
+  const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
+}
 
 function getSettings() {
   const out = {};
@@ -205,4 +267,4 @@ function audit(userId, action, entity, entityId, details) {
     .run(userId ?? null, action, entity ?? null, entityId ?? null, details ? JSON.stringify(details) : null);
 }
 
-module.exports = { db, getSettings, setSetting, tx, audit, DB_PATH };
+module.exports = { db, getSettings, setSetting, tx, audit, DB_PATH, DATA_DIR, SAAS, openDatabase, closeDatabase, onSchema, runWithDb, currentDb };

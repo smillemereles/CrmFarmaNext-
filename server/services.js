@@ -165,11 +165,19 @@ function waLink(phone, body) {
   return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(body)}` : null;
 }
 
+function mailtoLink(email, subject, body) {
+  if (!email) return null;
+  const q = [subject ? `subject=${encodeURIComponent(subject)}` : '', `body=${encodeURIComponent(body)}`].filter(Boolean).join('&');
+  return `mailto:${encodeURIComponent(email).replace(/%40/g, '@')}?${q}`;
+}
+
 /**
- * Envía un mensaje según el proveedor configurado:
- *  - simulado: lo registra como enviado (útil para pruebas).
- *  - webhook:  POST JSON a la URL configurada (Zapier, Make, n8n, Twilio, SendGrid, etc.).
- * Para WhatsApp además devuelve un enlace wa.me para envío manual.
+ * Envía un mensaje al cliente. Nunca marca como enviado algo que no salió de verdad:
+ *  - WhatsApp con el número conectado a Meta  → se envía por WhatsApp Business.
+ *  - Webhook configurado (Zapier, Make, n8n…) → se envía por el webhook.
+ *  - En cualquier otro caso (número sin conectar, email en modo simulado) → modo "a mano":
+ *    se devuelve un enlace (wa.me / mailto) con el mensaje listo y queda pendiente
+ *    hasta que la persona confirma que lo envió (confirmManualMessage).
  */
 async function sendMessage({ clientId, followupId, channel, subject, body, userId }) {
   const st = getSettings();
@@ -180,11 +188,16 @@ async function sendMessage({ clientId, followupId, channel, subject, body, userI
     throw Object.assign(new Error(`El cliente no tiene ${channel === 'email' ? 'email' : 'teléfono'} cargado`), { status: 400 });
   }
   const wa = require('./whatsapp');
-  const viaWhatsApp = channel === 'whatsapp' && wa.hasActiveNumbers();
-  const provider = viaWhatsApp ? 'whatsapp_business' : st.message_provider || 'simulado';
-  let status = 'enviado';
+  let provider;
+  if (channel === 'whatsapp' && wa.hasActiveNumbers()) provider = wa.clientWhatsAppConnected(clientId) ? 'whatsapp_business' : 'manual';
+  else provider = st.message_provider === 'webhook' ? 'webhook' : 'manual';
+  const viaWhatsApp = provider === 'whatsapp_business';
+  let status = provider === 'manual' ? 'manual' : 'enviado';
   let error = null;
-  if (viaWhatsApp) {
+  let manualLink = null;
+  if (provider === 'manual') {
+    manualLink = channel === 'email' ? mailtoLink(client.email, subject, body) : channel === 'sms' ? `sms:${String(client.phone).replace(/[^\d+]/g, '')}` : waLink(client.phone, body);
+  } else if (viaWhatsApp) {
     const user = userId ? db.prepare('SELECT id, role FROM users WHERE id = ?').get(userId) : null;
     const r = await wa.sendToClient(clientId, body, user);
     if (r?.status === 'fallido') { status = 'error'; error = r.error; }
@@ -220,8 +233,26 @@ async function sendMessage({ clientId, followupId, channel, subject, body, userI
     status,
     error,
     provider,
-    wa_link: channel === 'whatsapp' && !viaWhatsApp ? waLink(client.phone, body) : null,
+    channel,
+    manual_link: manualLink,
+    client_name: client.company || client.name,
   };
+}
+
+/** La persona confirma que envió a mano un mensaje preparado: recién ahí cuenta como enviado. */
+function confirmManualMessage(messageId, userId) {
+  const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(messageId);
+  if (!m) throw Object.assign(new Error('Mensaje no encontrado'), { status: 404 });
+  if (m.status !== 'manual') throw Object.assign(new Error('Este mensaje ya fue confirmado'), { status: 400 });
+  db.prepare("UPDATE messages SET status = 'enviado_manual' WHERE id = ?").run(m.id);
+  if (m.followup_id) {
+    db.prepare("UPDATE followups SET status = 'enviado', channel = ?, sent_at = datetime('now'), sent_by = ? WHERE id = ? AND status = 'pendiente'")
+      .run(`${m.channel} (a mano)`, userId ?? null, m.followup_id);
+  }
+  db.prepare("INSERT INTO activities (entity_type, entity_id, user_id, type, content) VALUES ('client', ?, ?, 'mensaje', ?)")
+    .run(m.client_id, userId ?? null, `Mensaje por ${m.channel} (enviado a mano)${m.subject ? ` — ${m.subject}` : ''}`);
+  audit(userId, 'enviar_mensaje_manual', 'client', m.client_id, { channel: m.channel, followupId: m.followup_id });
+  return { ok: true };
 }
 
 // ---------- CSV ----------
@@ -264,5 +295,5 @@ function toCSV(rows, columns) {
 
 module.exports = {
   today, addDays, scoreLead, leadGrade, clientStatsQuery, generateFollowups,
-  templateContext, renderTemplate, sendMessage, waLink, parseCSV, toCSV, fmtMoney,
+  templateContext, renderTemplate, sendMessage, confirmManualMessage, waLink, parseCSV, toCSV, fmtMoney,
 };

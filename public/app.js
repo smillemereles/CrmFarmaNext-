@@ -1,5 +1,5 @@
 'use strict';
-/* FarmaNext CRM — SPA sin dependencias */
+/* East.dev CRM — aplicación de cada empresa cliente (SPA sin dependencias) */
 
 // ================= Utilidades =================
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -18,6 +18,7 @@ async function api(path, opts = {}) {
   });
   if (res.status === 401 && path !== '/api/login') { S.me = null; renderLogin(); throw new Error('Sesión expirada'); }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text();
+  if (res.status === 402 && data?.code && S.me) { renderBlocked(data.error); throw new Error(data.error); }
   if (!res.ok) throw new Error(data?.error || `Error ${res.status}`);
   return data;
 }
@@ -56,6 +57,7 @@ function formData(form) {
   const o = {};
   for (const el of form.elements) {
     if (!el.name) continue;
+    if (el.type === 'radio') { if (el.checked) o[el.name] = el.value; continue; }
     o[el.name] = el.type === 'checkbox' ? el.checked : el.value;
   }
   return o;
@@ -65,13 +67,138 @@ function readFile(input) { return new Promise((res, rej) => { const f = input.fi
 
 const LEAD_STATUS = [['nuevo', 'Nuevo'], ['contactado', 'Contactado'], ['calificado', 'Calificado'], ['propuesta', 'Propuesta'], ['negociacion', 'Negociación'], ['ganado', 'Ganado'], ['perdido', 'Perdido']];
 const STATUS_BADGE = { nuevo: 'info', contactado: 'violet', calificado: 'primary', propuesta: 'warn', negociacion: 'warn', ganado: 'ok', perdido: 'danger' };
-const TEMPS = [['caliente', '🔥 Caliente'], ['tibio', '🌤 Tibio'], ['frio', '❄️ Frío']];
+const TEMPS = [['caliente', 'Caliente'], ['tibio', 'Tibio'], ['frio', 'Frío']];
 /** Listas configurables por empresa (Configuración → General). */
 const list = (key) => String(S.settings[key] || '').split(',').map((x) => x.trim()).filter(Boolean);
 const statusLabel = (s) => (LEAD_STATUS.find((x) => x[0] === s) || [, s])[1];
 const statusBadge = (s) => `<span class="badge ${STATUS_BADGE[s] || ''}">${esc(statusLabel(s))}</span>`;
-const tempBadge = (t) => ({ caliente: '<span class="badge danger">🔥 Caliente</span>', tibio: '<span class="badge warn">🌤 Tibio</span>', frio: '<span class="badge info">❄️ Frío</span>' }[t] || '');
+const tempBadge = (t) => ({ caliente: `<span class="badge danger">${ic('flame', 12)}Caliente</span>`, tibio: `<span class="badge warn">${ic('sun', 12)}Tibio</span>`, frio: `<span class="badge info">${ic('snow', 12)}Frío</span>` }[t] || '');
 const gradeEl = (g) => `<span class="grade ${g}" title="Clase ${g}">${g}</span>`;
+
+
+// ================= Iconos (trazo de línea, 24×24) =================
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+  chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l1.9-5.4A8.5 8.5 0 1 1 21 11.5Z"/>',
+  shield: '<path d="M12 3 4 6v6c0 4.6 3.4 8.3 8 9 4.6-.7 8-4.4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+  receipt: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/>',
+  repeat: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  scroll: '<path d="M8 21h11a2 2 0 0 0 2-2v-1H10v1a2 2 0 1 1-4 0V5a2 2 0 0 0-2-2h12a2 2 0 0 1 2 2v13"/><path d="M10 7h5M10 11h5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  check: '<path d="m5 12 5 5L20 7"/>',
+  check2: '<path d="m2 12 5 5L17 7"/><path d="m11 16 1 1L22 7"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
+  snow: '<path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
+  alert: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>',
+  'trend-up': '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  'trend-down': '<path d="m3 7 6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+};
+const ic = (name, size = 16) =>
+  `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+window.ic = ic;
+
+// ================= Tema y animaciones =================
+const THEME_KEY = 'crm-theme';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; } }
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(THEME_KEY, t); } catch { /* sin almacenamiento */ }
+  const b = $('#theme'); if (b) b.innerHTML = ic(t === 'dark' ? 'sun' : 'moon');
+}
+setTheme(getTheme());
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Anima los números de [data-count] desde 0 hasta su valor. */
+function countUp(root) {
+  $$('[data-count]', root).forEach((el) => {
+    const target = Number(el.dataset.count) || 0;
+    const fmt = el.dataset.fmt === 'money' ? money : num;
+    if (reduceMotion || !target) { el.textContent = fmt(target); return; }
+    const t0 = performance.now(), dur = 900;
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / dur);
+      el.textContent = fmt(Math.round(target * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+const skeleton = (rows = 6) => `<div class="page"><div class="sk sk-title"></div><div class="grid g4">${'<div class="sk sk-card"></div>'.repeat(4)}</div>${'<div class="sk sk-row"></div>'.repeat(rows)}</div>`;
+
+// ================= Buscador rápido (Cmd+K / Ctrl+K) =================
+let PAL = null;
+async function openPalette() {
+  if (PAL) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'palette-overlay';
+  overlay.innerHTML = `<div class="palette" role="dialog" aria-label="Buscar">
+    <div class="palette-input">${ic('search', 18)}<input placeholder="Buscar clientes, leads o ir a una sección…" autocomplete="off"><kbd>esc</kbd></div>
+    <div class="palette-list"></div></div>`;
+  document.body.append(overlay);
+  PAL = overlay;
+  const input = $('input', overlay), list = $('.palette-list', overlay);
+  let items = [], sel = 0, data = null;
+  const close = () => { overlay.remove(); PAL = null; };
+  overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+  const sections = Object.entries(ROUTES).filter(([, r]) => (!r.sup || isSup()) && (!r.admin || isAdmin()))
+    .map(([k, r]) => ({ group: 'Ir a', label: r.label, icon: r.ico, run: () => { location.hash = `#/${k}`; } }));
+  const actions = [
+    { group: 'Acciones', label: 'Registrar venta', icon: 'receipt', run: () => openSaleForm() },
+    { group: 'Acciones', label: 'Nuevo lead', icon: 'target', run: () => openLeadForm() },
+    { group: 'Acciones', label: 'Nuevo cliente', icon: 'building', run: () => openClientForm({}, (id) => openClient(id)) },
+  ];
+  const render = () => {
+    const q = input.value.trim().toLowerCase();
+    const match = (t) => !q || String(t || '').toLowerCase().includes(q);
+    items = [...actions, ...sections].filter((x) => match(x.label));
+    if (data && q.length >= 2) {
+      items.push(...data.clients.filter((c) => match(c.name) || match(c.company) || match(c.phone)).slice(0, 6)
+        .map((c) => ({ group: 'Clientes', label: c.company || c.name, sub: c.company ? c.name : c.phone, icon: 'building', run: () => openClient(c.id) })));
+      items.push(...data.leads.filter((l) => match(l.name) || match(l.company)).slice(0, 6)
+        .map((l) => ({ group: 'Leads', label: l.name, sub: l.company, icon: 'target', run: () => openLead(l.id) })));
+    }
+    sel = Math.min(sel, Math.max(0, items.length - 1));
+    let g = '';
+    list.innerHTML = items.map((x, i) => {
+      const head = x.group !== g ? `<div class="palette-group">${esc((g = x.group))}</div>` : '';
+      return `${head}<button class="palette-item ${i === sel ? 'active' : ''}" data-i="${i}">${ic(x.icon)}<span>${esc(x.label)}</span>${x.sub ? `<span class="muted small">${esc(x.sub)}</span>` : ''}</button>`;
+    }).join('') || '<div class="empty small">Sin resultados</div>';
+    list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+  };
+  const go = (i) => { const it = items[i]; if (!it) return; close(); it.run(); };
+  input.addEventListener('input', () => { sel = 0; render(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); render(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); render(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(sel); }
+    else if (e.key === 'Escape') close();
+  });
+  list.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) go(Number(b.dataset.i)); });
+  render();
+  input.focus();
+  Promise.all([api('/api/clients'), api('/api/leads')]).then(([clients, leads]) => { data = { clients, leads }; if (PAL === overlay) render(); }).catch(() => {});
+}
+window.openPalette = openPalette;
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && S.me) { e.preventDefault(); if (!PAL) openPalette(); }
+});
 
 // ================= Modal =================
 const OPEN_MODALS = new Set();
@@ -102,49 +229,193 @@ function confirmDialog(text, okLabel = 'Confirmar') {
   });
 }
 
+// ================= WhatsApp Web: conectar con QR =================
+const WEB_STATUS = {
+  connected: ['ok', 'Conectado'], qr: ['warn', 'Esperando escaneo'], connecting: ['info', 'Conectando…'],
+  disconnected: ['danger', 'Desconectado'], error: ['danger', 'Error'],
+};
+function numberStatusBadge(n) {
+  if (!n.active) return '<span class="badge">Inactivo</span>';
+  if (n.connection_type === 'web') {
+    const [cls, label] = WEB_STATUS[n.web_status] || WEB_STATUS.disconnected;
+    return `<span class="badge ${cls}"><i class="dot"></i>${label}</span><div class="small muted" style="margin-top:3px">WhatsApp Web${n.web_phone ? ' · +' + esc(n.web_phone) : ''}</div>`;
+  }
+  return n.connected ? '<span class="badge ok"><i class="dot"></i>Conectado</span><div class="small muted" style="margin-top:3px">API oficial</div>'
+    : '<span class="badge warn">Sin conectar</span><div class="small muted" style="margin-top:3px">API oficial: faltan datos</div>';
+}
+
+/** Muestra el código QR del número y espera a que la persona lo escanee con su celular. */
+async function openQrModal(n, onDone) {
+  let timer = null, closed = false;
+  const m = modal({
+    title: `Conectar ${esc(n.label)}`,
+    body: `<div class="qr-wrap">
+      <div class="qr-box" id="qr-box"><div class="sk" style="width:240px;height:240px"></div></div>
+      <div class="qr-steps">
+        <ol>
+          <li>Abra <b>WhatsApp</b> en el celular del número <b>${esc(n.phone_display)}</b>.</li>
+          <li>Toque <b>Más opciones ⋮</b> (Android) o <b>Configuración</b> (iPhone) → <b>Dispositivos vinculados</b>.</li>
+          <li>Toque <b>Vincular un dispositivo</b> y apunte la cámara a este código.</li>
+        </ol>
+        <div id="qr-state" class="small muted">Generando código…</div>
+        <div class="alert warn small" style="margin-top:12px">${ic('alert', 14)}<div>Conexión no oficial de WhatsApp: el celular sigue funcionando normal. Para cuidar el número, evite enviar mensajes masivos a personas que no le escribieron.</div></div>
+      </div></div>`,
+    foot: '<button class="btn" data-close>Cerrar</button>',
+    wide: true,
+  });
+  const obs = new MutationObserver(() => { if (!m.root.isConnected) { closed = true; clearTimeout(timer); obs.disconnect(); onDone?.(); } });
+  obs.observe(document.getElementById('modal-root'), { childList: true });
+  const box = $('#qr-box', m.root), state = $('#qr-state', m.root);
+  const show = (st) => {
+    if (st.status === 'qr' && st.qr) {
+      box.innerHTML = `<img src="${st.qr}" alt="Código QR para vincular WhatsApp">`;
+      state.innerHTML = 'Esperando que escanee el código. El código se renueva solo.';
+    } else if (st.status === 'connected') {
+      box.innerHTML = `<div class="qr-ok">${ic('check', 40)}</div>`;
+      state.innerHTML = `<b style="color:var(--ok)">¡Conectado!</b> ${st.phone ? '+' + esc(st.phone) : ''}. Los mensajes nuevos ya llegan al CRM.`;
+      setTimeout(() => { if (!closed) m.close(); }, 1800);
+      return true;
+    } else if (st.status === 'connecting') {
+      state.textContent = st.error || 'Conectando con WhatsApp…';
+    } else {
+      box.innerHTML = `<div class="qr-ok err">${ic('alert', 36)}</div>`;
+      state.innerHTML = `<span style="color:var(--danger)">${esc(st.error || 'No se pudo conectar.')}</span> <button class="btn sm" id="qr-retry">Reintentar</button>`;
+      $('#qr-retry', m.root)?.addEventListener('click', () => { m.close(); openQrModal(n, onDone); });
+      return true;
+    }
+    return false;
+  };
+  try {
+    const first = await api(`/api/wa/numbers/${n.id}/web/connect`, { body: {} });
+    if (show(first)) return;
+  } catch (e) { show({ status: 'error', error: e.message }); return; }
+  const poll = async () => {
+    if (closed) return;
+    try { if (show(await api(`/api/wa/numbers/${n.id}/web/status`))) return; } catch (e) { show({ status: 'error', error: e.message }); return; }
+    timer = setTimeout(poll, 2000);
+  };
+  timer = setTimeout(poll, 1500);
+}
+window.openQrModal = openQrModal;
+
+// ================= Envío "a mano" =================
+/**
+ * Cuando WhatsApp no está conectado a Meta o el email está en modo simulado, el CRM no puede enviar solo:
+ * prepara el mensaje y la persona lo envía desde su WhatsApp o su correo. Recién al confirmar cuenta como enviado.
+ */
+function manualSendDialog(items, onDone) {
+  const isWa = (x) => x.channel === 'whatsapp';
+  let done = 0;
+  const m = modal({
+    title: items.length > 1 ? `Enviar a mano (${items.length})` : 'Enviar a mano',
+    wide: items.length > 1,
+    body: `<div class="stack">
+      <div class="alert info">${ic('alert')}<div>${items.some(isWa)
+        ? 'Este número todavía no está conectado a WhatsApp Business, así que el mensaje no puede salir solo.'
+        : 'El envío automático de emails no está configurado, así que el mensaje no puede salir solo.'}
+        Ábralo con el botón, envíelo y después marque <b>Ya lo envié</b>.</div></div>
+      <div class="manual-list">${items.map((x, i) => `
+        <div class="manual-row" data-i="${i}">
+          <div class="grow"><b>${esc(x.client_name || 'Cliente')}</b><div class="small muted">${isWa(x) ? 'WhatsApp' : 'Email'} · el mensaje ya va escrito</div></div>
+          ${x.manual_link ? `<a class="btn ${isWa(x) ? 'wa' : ''}" href="${esc(x.manual_link)}" target="_blank" rel="noopener" data-open>${ic(isWa(x) ? 'chat' : 'mail', 14)}${isWa(x) ? 'Abrir WhatsApp' : 'Abrir correo'}</a>` : '<span class="small muted">Sin teléfono o email</span>'}
+          <button class="btn primary" data-ok>${ic('check', 14)}Ya lo envié</button>
+        </div>`).join('')}</div>
+      <p class="small muted" style="margin:0">Si cierra esta ventana sin confirmar, el seguimiento queda pendiente para enviarlo después.</p>
+    </div>`,
+    foot: '<button class="btn" data-close>Cerrar</button>',
+  });
+  m.root.addEventListener('click', async (e) => {
+    const row = e.target.closest('.manual-row'); if (!row) return;
+    const x = items[Number(row.dataset.i)];
+    if (e.target.closest('[data-open]')) row.classList.add('opened');
+    if (e.target.closest('[data-ok]')) {
+      try {
+        await api(`/api/messages/${x.message_id ?? x.id}/confirm`, { body: {} });
+        row.classList.add('done');
+        row.querySelector('[data-ok]').outerHTML = `<span class="badge ok">${ic('check', 12)}Enviado</span>`;
+        if (++done === items.length) { toast(items.length > 1 ? 'Todos los mensajes quedaron registrados' : 'Mensaje registrado como enviado'); m.close(); }
+      } catch (err) { fail(err); }
+    }
+  });
+  // Al cerrarse la ventana (por cualquier vía) se actualiza la lista una sola vez.
+  const obs = new MutationObserver(() => { if (!m.root.isConnected) { obs.disconnect(); onDone?.(); } });
+  obs.observe(document.getElementById('modal-root'), { childList: true });
+  return m;
+}
+
 // ================= Login =================
 /** Aplica la marca de la empresa (color, logo, nombre) — así el mismo CRM sirve para cualquier empresa. */
 function applyBranding(b = S.settings) {
   const c = /^#[0-9a-f]{6}$/i.test(b.brand_color || '') ? b.brand_color : null;
   let st = $('#brand-style');
   if (!st) { st = document.createElement('style'); st.id = 'brand-style'; document.head.append(st); }
-  st.textContent = c ? `:root{--primary:${c};--primary-600:color-mix(in srgb,${c} 85%,#000);--primary-50:color-mix(in srgb,${c} 8%,var(--surface));--primary-100:color-mix(in srgb,${c} 22%,var(--surface));}` : '';
+  st.textContent = c ? `:root,:root[data-theme="dark"],:root[data-theme="light"]{--primary:${c};}` : '';
   document.title = b.company_name ? `${b.company_name} · CRM` : 'CRM';
-  $('meta[name=theme-color]')?.setAttribute('content', c || '#0f766e');
+
 }
-const logoSrc = (b = S.settings) => esc(b.logo_url || '/icon.svg');
+const logoSrc = (b = S.settings) => esc(b.logo_url || '/icon.png');
+/** Marca del cliente: si subió logo se muestra su logo completo (sobre un fondo blanco que respeta sus colores); si no, ícono + nombre. */
+const brandHtml = (b = S.settings) => b.platform
+  ? `<img class="east-wm" src="/brand/east-wordmark-light.png" alt="${esc(b.company_name || 'East.dev')}">`
+  : b.logo_url
+  ? `<span class="brand-logo"><img src="${esc(b.logo_url)}" alt="${esc(b.company_name || '')}"></span>`
+  : `<img src="/icon.png" alt=""><span>${esc(b.company_name || 'CRM')}</span>`;
+const POWERED = `<span>CRM por</span><img class="powered-logo" src="/brand/east-wordmark-light.png" alt="East.dev">`;
 
 async function renderLogin() {
   S.cleanup.forEach((f) => f()); S.cleanup = [];
   closeAllModals();
   const b = await fetch('/api/branding').then((r) => r.json()).catch(() => ({}));
   applyBranding(b);
-  $('#app').innerHTML = `<div class="login"><form class="card stack" id="login">
-      <div class="brand" style="padding:0"><img src="${logoSrc(b)}" alt=""> ${esc(b.company_name || '')} CRM</div>
-      <p class="muted" style="margin:0">Ingrese con su cuenta para continuar.</p>
+  $('#app').innerHTML = `<div class="login">
+    <aside class="login-art" aria-hidden="true">
+      <div class="brand">${brandHtml(b)}</div>
+      <div class="login-quote"><div class="eyebrow">Ventas con seguimiento</div><h2>Cada cliente atendido a tiempo. Cada venta, registrada.</h2></div>
+      <div class="login-stats"><div><b>30 días</b><span>seguimiento post-compra automático</span></div><div><b>10</b><span>números de WhatsApp en una bandeja</span></div><div><b>A/B/C</b><span>clasificación de leads</span></div></div>
+    </aside>
+    <main class="login-main"><form class="login-form" id="login">
+      <h1>Iniciar sesión</h1>
+      <p class="muted">Ingrese con el email de su empresa.</p>
       <label class="field"><span>Email</span><input name="email" type="email" autocomplete="username" required></label>
       <label class="field"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="btn primary" style="width:100%;justify-content:center">Ingresar</button>
-    </form></div>`;
+      <button class="btn primary lg" style="width:100%">Ingresar ${ic('arrow', 16)}</button>
+      ${b.company_name && location.pathname.startsWith('/app') && b.platform !== false ? `<p class="small muted center" id="signup-hint" hidden>¿Todavía no tiene cuenta? <a href="/registro">Pruebe gratis</a></p>` : ''}
+    </form><a class="powered login-powered" href="/" title="East.dev · Conectando tecnologías">${POWERED}</a></main></div>`;
+  fetch('/api/platform/plans').then((r) => r.ok && $('#signup-hint')?.removeAttribute('hidden')).catch(() => {});
   $('#login').onsubmit = async (e) => {
     e.preventDefault();
     try { await api('/api/login', { body: formData(e.target) }); await boot(); } catch (err) { fail(err); }
   };
 }
 
+
+/** Pantalla cuando la cuenta de la empresa está vencida o suspendida (modo plataforma). */
+function renderBlocked(message) {
+  S.cleanup.forEach((f) => f()); S.cleanup = [];
+  closeAllModals();
+  $('#app').innerHTML = `<div class="blocked"><div class="blocked-card">
+    <div class="blocked-icon">${ic('lock', 26)}</div>
+    <h1>Su cuenta está en pausa</h1>
+    <p class="muted">${esc(message || 'Contacte al proveedor de la plataforma.')}</p>
+    <p class="small muted">Sus datos están guardados y seguros. Apenas se active el plan, todo vuelve a estar disponible.</p>
+    <div class="row" style="justify-content:center;margin-top:18px"><a class="btn primary" href="mailto:${esc(S.tenant?.contact || '')}?subject=${encodeURIComponent('Activar plan · ' + (S.tenant?.company || ''))}">Contactar a ${esc(S.tenant?.platform || 'soporte')}</a><button class="btn" id="bl-out">Cerrar sesión</button></div>
+  </div></div>`;
+  $('#bl-out').onclick = async () => { await fetch('/api/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); S.me = null; renderLogin(); };
+}
+
 // ================= Layout y router =================
 const ROUTES = {
-  inicio: { label: 'Inicio', ico: '🏠', view: viewDashboard },
-  chats: { label: 'Chats WhatsApp', ico: '💬', view: viewChats, full: true },
-  equipo: { label: 'Supervisión', ico: '🛡️', view: viewTeam, sup: true },
-  leads: { label: 'Leads', ico: '🎯', view: viewLeads },
-  clientes: { label: 'Clientes', ico: '🏢', view: viewClients },
-  fijos: { label: 'Compradores fijos', ico: '⭐', view: viewFixed },
-  ventas: { label: 'Ventas', ico: '🧾', view: viewSales },
-  seguimientos: { label: 'Seguimientos', ico: '🔁', view: viewFollowups },
-  plantillas: { label: 'Plantillas', ico: '✉️', view: viewTemplates, sup: true },
-  config: { label: 'Configuración', ico: '⚙️', view: viewSettings, admin: true },
-  auditoria: { label: 'Auditoría', ico: '📜', view: viewAudit, sup: true },
+  inicio: { label: 'Inicio', ico: 'home', view: viewDashboard },
+  chats: { label: 'Chats WhatsApp', ico: 'chat', view: viewChats, full: true },
+  equipo: { label: 'Supervisión', ico: 'shield', view: viewTeam, sup: true },
+  leads: { label: 'Leads', ico: 'target', view: viewLeads },
+  clientes: { label: 'Clientes', ico: 'building', view: viewClients },
+  fijos: { label: 'Compradores fijos', ico: 'star', view: viewFixed },
+  ventas: { label: 'Ventas', ico: 'receipt', view: viewSales },
+  seguimientos: { label: 'Seguimientos', ico: 'repeat', view: viewFollowups },
+  plantillas: { label: 'Plantillas', ico: 'mail', view: viewTemplates, sup: true },
+  config: { label: 'Configuración', ico: 'settings', view: viewSettings, admin: true },
+  auditoria: { label: 'Auditoría', ico: 'scroll', view: viewAudit, sup: true },
 };
 const NAV = [['Comercial', ['inicio', 'chats', 'leads', 'clientes', 'fijos', 'ventas', 'seguimientos']], ['Gestión', ['equipo', 'plantillas', 'config', 'auditoria']]];
 
@@ -155,7 +426,7 @@ function navHtml(current) {
       if (k === 'chats') badge = S.wa.late ? `<span class="badge solid" title="Clientes esperando más de ${S.wa.sla_minutes} min">${S.wa.late}</span>` : S.wa.unread ? `<span class="badge ok">${S.wa.unread}</span>` : '';
       if (k === 'seguimientos' && S.followupsDue) badge = `<span class="badge warn">${S.followupsDue}</span>`;
       if (k === 'equipo' && S.wa.late) badge = `<span class="badge danger">${S.wa.late}</span>`;
-      return `<a href="#/${k}" class="${k === current ? 'active' : ''}" data-nav="${k}"><span class="ico">${ROUTES[k].ico}</span>${ROUTES[k].label}${badge}</a>`;
+      return `<a href="#/${k}" class="${k === current ? 'active' : ''}" data-nav="${k}"><span class="ico">${ic(ROUTES[k].ico)}</span>${ROUTES[k].label}${badge}</a>`;
     }).join('');
     return items ? `<div class="section">${section}</div>${items}` : '';
   }).join('');
@@ -165,17 +436,22 @@ function renderShell(current) {
   if (!$('.layout')) {
     $('#app').innerHTML = `<div class="layout">
       <aside class="sidebar" id="sidebar">
-        <div class="brand"><img src="${logoSrc()}" alt=""><span>${esc(S.settings.company_name || 'CRM')}</span></div>
+        <div class="brand">${brandHtml()}</div>
+        <button class="search-btn" onclick="openPalette()">${ic('search', 15)}<span>Buscar…</span><kbd>${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd></button>
         <nav class="nav" id="nav"></nav>
+        ${S.tenant && S.tenant.status === 'trial' ? `<div class="trial-box"><div class="small"><b>Prueba gratis</b> · ${Math.max(0, S.tenant.days_left ?? 0)} días restantes</div><div class="trial-bar"><i style="width:${Math.max(4, Math.min(100, 100 - ((S.tenant.days_left ?? 0) / 14) * 100))}%"></i></div><div class="small muted">Plan ${esc(S.tenant.plan_name)} · ${esc(S.tenant.platform)}</div></div>` : ''}
         <div class="userbox"><div class="avatar">${esc(initials(S.me.name))}</div>
           <div class="grow" style="min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(S.me.name)}</div>
           <div class="small muted">${esc({ admin: 'Administrador', gerente: 'Gerente', vendedor: 'Vendedor/a' }[S.me.role])}</div></div>
-          <button class="btn ghost sm" id="logout" title="Cerrar sesión">⎋</button></div>
+          <button class="btn ghost icon-btn" id="theme" title="Cambiar tema">${ic('moon')}</button><button class="btn ghost icon-btn" id="logout" title="Cerrar sesión">${ic('logout')}</button></div>
+        <a class="powered" href="/" target="_blank" rel="noopener" title="${esc(S.tenant?.platform || 'East.dev')} · Conectando tecnologías">${POWERED}</a>
       </aside>
-      <div class="main" id="main-wrap"><div class="mobile-top"><button class="btn sm" id="menu">☰</button><b id="mtitle"></b></div><div id="main"></div></div>
+      <div class="main" id="main-wrap"><div class="mobile-top"><button class="btn icon-btn" id="menu" aria-label="Menú">${ic('menu')}</button><b id="mtitle"></b><button class="btn icon-btn" style="margin-left:auto" onclick="openPalette()" aria-label="Buscar">${ic('search')}</button></div><div id="main"></div></div>
     </div>`;
     $('#logout').onclick = async () => { await api('/api/logout', { body: {} }).catch(() => {}); renderLogin(); };
     $('#menu').onclick = () => $('#sidebar').classList.toggle('open');
+    $('#theme').onclick = () => setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+    setTheme(getTheme());
     $('#nav').addEventListener('click', () => $('#sidebar').classList.remove('open'));
   }
   $('#nav').innerHTML = navHtml(current);
@@ -190,7 +466,7 @@ async function route() {
   const r = ROUTES[name] && (!ROUTES[name].sup || isSup()) && (!ROUTES[name].admin || isAdmin()) ? name : 'inicio';
   renderShell(r);
   const main = $('#main');
-  main.innerHTML = ROUTES[r].full ? '' : '<div class="page"><div class="empty">Cargando…</div></div>';
+  main.innerHTML = ROUTES[r].full ? '' : skeleton();
   $('#main-wrap').scrollTop = 0;
   try { await ROUTES[r].view(main, rest); } catch (e) { if (S.me) { main.innerHTML = `<div class="page"><div class="alert danger">${esc(e.message)}</div></div>`; } }
 }
@@ -209,7 +485,7 @@ async function refreshSummary() {
     if ($('#nav')) $('#nav').innerHTML = navHtml(ROUTES[cur] ? cur : 'inicio');
     document.title = (wa.unread ? `(${wa.unread}) ` : '') + `${S.settings.company_name || ''} · CRM`;
     if (newMsg && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      const n = new Notification('Nuevo mensaje de WhatsApp', { body: 'Tiene mensajes nuevos de clientes', icon: '/icon.svg', tag: 'wa' });
+      const n = new Notification('Nuevo mensaje de WhatsApp', { body: 'Tiene mensajes nuevos de clientes', icon: '/icon.png', tag: 'wa' });
       n.onclick = () => { window.focus(); location.hash = '#/chats'; };
     }
   } catch { /* silencioso */ }
@@ -218,8 +494,9 @@ async function refreshSummary() {
 async function boot() {
   try {
     const me = await api('/api/me');
-    S.me = me.user; S.settings = me.settings;
+    S.me = me.user; S.settings = me.settings; S.tenant = me.tenant;
     applyBranding();
+    if (S.tenant && !S.tenant.access.ok) return renderBlocked(S.tenant.access.message);
     S.users = await api('/api/users');
   } catch { return renderLogin(); }
   $('#app').innerHTML = '';
@@ -239,8 +516,8 @@ function barChart(data) {
   const bars = data.map((d, i) => {
     const h = Math.max(2, (d.total / max) * (H - 50));
     const x = pad + i * bw + bw * 0.18, y = H - 22 - h;
-    return `<g><title>${MONTHS[+d.month.slice(5) - 1]} ${d.month.slice(0, 4)}: ${money(d.total)} (${d.count} ventas)</title>
-      <rect x="${x}" y="${y}" width="${bw * 0.64}" height="${h}" rx="4" fill="var(--primary)" opacity="${i === data.length - 1 ? 1 : 0.55}"/>
+    return `<g style="--i:${i}"><title>${MONTHS[+d.month.slice(5) - 1]} ${d.month.slice(0, 4)}: ${money(d.total)} (${d.count} ventas)</title>
+      <rect x="${x}" y="${y}" width="${bw * 0.64}" height="${h}" rx="4" fill="${i === data.length - 1 ? 'var(--primary)' : 'var(--surface-3)'}"/>
       <text x="${x + bw * 0.32}" y="${H - 6}" text-anchor="middle">${MONTHS[+d.month.slice(5) - 1]}</text></g>`;
   }).join('');
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas por mes">${bars}</svg></div>`;
@@ -253,16 +530,24 @@ async function viewDashboard(main) {
   const byStatus = Object.fromEntries(d.leads_by_status.map((r) => [r.status, r]));
   const maxN = Math.max(1, ...openStatuses.map((s) => byStatus[s]?.n || 0));
   main.innerHTML = `<div class="page">
-    <div class="page-head"><div><h1>Hola, ${esc(S.me.name.split(' ')[0])} 👋</h1><div class="muted">Meta: vender con calidad y no dejar ningún cliente sin seguimiento.</div></div>
+    <div class="page-head"><div><div class="eyebrow">${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Buen día, ${esc(S.me.name.split(' ')[0])}</h1></div>
       <div class="actions"><button class="btn" onclick="location.hash='#/leads';setTimeout(()=>openLeadForm(),50)">+ Lead</button><button class="btn primary" onclick="openSaleForm()">+ Registrar venta</button></div></div>
-    ${S.wa.late ? `<div class="alert danger" style="margin-bottom:12px">⏰ <div class="grow"><b>${S.wa.late} cliente(s)</b> esperan respuesta por WhatsApp hace más de ${S.wa.sla_minutes} min.</div><a class="btn sm" href="#/${isSup() ? 'equipo' : 'chats'}">Ver ahora</a></div>` : ''}
-    ${d.pending_followups ? `<div class="alert warn" style="margin-bottom:16px">🔁 <div class="grow"><b>${d.pending_followups} seguimiento(s) post-compra</b> pendientes: clientes que compraron hace ${esc(S.settings.followup_days)} días o más.</div><a class="btn sm" href="#/seguimientos">Enviar</a></div>` : ''}
+    ${S.wa.late ? `<div class="alert danger" style="margin-bottom:12px">${ic('clock')}<div class="grow"><b>${S.wa.late} cliente(s)</b> esperan respuesta por WhatsApp hace más de ${S.wa.sla_minutes} min.</div><a class="btn sm" href="#/${isSup() ? 'equipo' : 'chats'}">Ver ahora</a></div>` : ''}
+    ${d.pending_followups ? `<div class="alert warn" style="margin-bottom:16px">${ic('repeat')}<div class="grow"><b>${d.pending_followups} seguimiento(s) post-compra</b> pendientes: clientes que compraron hace ${esc(S.settings.followup_days)} días o más.</div><a class="btn sm" href="#/seguimientos">Enviar</a></div>` : ''}
+    ${d.clients_total === 0 && isAdmin() ? `<div class="card onboard" style="margin-bottom:16px">
+      <div class="row" style="margin-bottom:14px"><div class="grow"><div class="eyebrow">Primeros pasos</div><h2 style="margin:0">Deje su CRM listo para vender</h2></div><span class="muted small">Le lleva unos 15 minutos</span></div>
+      <div class="onboard-steps">
+        <a href="#/config" class="ob-step" data-tab="users">${ic('users', 18)}<b>Sume a su equipo</b><span>Cree los usuarios de sus vendedoras y supervisores.</span></a>
+        <a href="#/config" class="ob-step" data-tab="wa">${ic('chat', 18)}<b>Conecte WhatsApp</b><span>Agregue sus números de WhatsApp Business.</span></a>
+        <a href="#/ventas" class="ob-step" data-act="import">${ic('receipt', 18)}<b>Importe sus ventas</b><span>Suba un CSV de Excel y se crean los clientes solos.</span></a>
+        <a href="#/config" class="ob-step" data-tab="gen">${ic('settings', 18)}<b>Ponga su marca</b><span>Logo, color, moneda y listas de su negocio.</span></a>
+      </div></div>` : ''}
     <div class="grid g4">
-      <div class="card kpi"><div class="label">Ventas del mes</div><div class="value">${money(d.month.total)}</div>
-        <div class="delta ${delta == null ? 'muted' : delta >= 0 ? 'up' : 'down'}">${delta == null ? 'Sin datos del mes anterior' : `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(0)}% vs. mes anterior`}</div></div>
-      <div class="card kpi"><div class="label">Operaciones del mes</div><div class="value">${num(d.month.count)}</div><div class="delta muted">Ticket promedio ${money(d.month.count ? d.month.total / d.month.count : 0)}</div></div>
-      <div class="card kpi"><div class="label">Pipeline abierto</div><div class="value">${money(d.pipeline_value)}</div><div class="delta muted">Tasa de cierre ${d.win_rate == null ? '—' : Math.round(d.win_rate * 100) + '%'}</div></div>
-      <div class="card kpi"><div class="label">Compradores fijos</div><div class="value">${num(d.fixed_buyers)} <span class="muted" style="font-size:14px;font-weight:500">/ ${num(d.clients_total)}</span></div><div class="delta muted">clientes que recompran</div></div>
+      <div class="card kpi"><div class="label">Ventas del mes</div><div class="value" data-count="${d.month.total}" data-fmt="money">${money(0)}</div>
+        <div class="delta ${delta == null ? 'muted' : delta >= 0 ? 'up' : 'down'}">${delta == null ? 'Sin datos del mes anterior' : `${ic(delta >= 0 ? 'trend-up' : 'trend-down', 13)} ${Math.abs(delta).toFixed(0)}% vs. mes anterior`}</div></div>
+      <div class="card kpi"><div class="label">Operaciones del mes</div><div class="value" data-count="${d.month.count}">0</div><div class="delta muted">Ticket promedio ${money(d.month.count ? d.month.total / d.month.count : 0)}</div></div>
+      <div class="card kpi"><div class="label">Pipeline abierto</div><div class="value" data-count="${d.pipeline_value}" data-fmt="money">${money(0)}</div><div class="delta muted">Tasa de cierre ${d.win_rate == null ? '—' : Math.round(d.win_rate * 100) + '%'}</div></div>
+      <div class="card kpi"><div class="label">Compradores fijos</div><div class="value"><span data-count="${d.fixed_buyers}">0</span> <span class="muted" style="font-size:14px;font-weight:500">/ ${num(d.clients_total)}</span></div><div class="delta muted">clientes que recompran</div></div>
     </div>
     <div class="grid g3" style="margin-top:16px;grid-template-columns:2fr 1fr">
       <div class="card"><h2>Ventas por mes</h2>${barChart(d.monthly)}</div>
@@ -279,9 +564,17 @@ async function viewDashboard(main) {
         ${d.top_clients.map((c) => `<tr class="clickable" onclick="openClient(${c.id})"><td><b>${esc(c.company || c.name)}</b><div class="small muted">${c.purchases} compras</div></td><td class="right">${money(c.total_spent)}</td></tr>`).join('') || '<tr><td class="empty">Sin clientes</td></tr>'}
       </tbody></table></div>
       ${isSup() ? `<div class="card flush"><div style="padding:16px 16px 0"><h2>Ranking del mes</h2></div><table><tbody>
-        ${d.top_sellers.map((s, i) => `<tr><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td><b>${esc(s.name)}</b><div class="small muted">${s.n} ventas</div></td><td class="right">${money(s.total)}</td></tr>`).join('') || '<tr><td class="empty">Sin ventas este mes</td></tr>'}
+        ${d.top_sellers.map((s, i) => `<tr><td><span class="rank r${i + 1}">${i + 1}</span></td><td><b>${esc(s.name)}</b><div class="small muted">${s.n} ventas</div></td><td class="right">${money(s.total)}</td></tr>`).join('') || '<tr><td class="empty">Sin ventas este mes</td></tr>'}
       </tbody></table></div>` : ''}
     </div></div>`;
+  countUp(main);
+  $$('.ob-step', main).forEach((el) => el.addEventListener('click', () => {
+    const tab = el.dataset.tab, act = el.dataset.act;
+    setTimeout(() => {
+      if (tab) $(`[data-t=${tab}]`)?.click();
+      if (act === 'import') $('#imp')?.click();
+    }, 450);
+  }));
 }
 
 // ================= Chats WhatsApp =================
@@ -293,6 +586,7 @@ async function viewChats(main, rest) {
   if (qs.get('user')) { CHAT.user = qs.get('user'); CHAT.filter = 'todas'; }
   [CHAT.numbers, CHAT.templates] = await Promise.all([api('/api/wa/numbers'), api('/api/templates')]);
   const myNumbers = isSup() ? CHAT.numbers : CHAT.numbers.filter((n) => n.user_ids.includes(S.me.id));
+  const offline = myNumbers.filter((n) => n.active && n.connection_type === 'web' && n.web_status !== 'connected' && (isAdmin() || n.user_ids.includes(S.me.id)));
   const filters = [['todas', isSup() ? 'Todas' : 'Mis chats'], ...(isSup() ? [['mias', 'Asignadas a mí']] : []), ['esperando', 'Sin responder'], ['demoradas', 'Demoradas'], ['sin_asignar', 'Sin asignar'], ['cerradas', 'Cerradas']];
   main.innerHTML = `<div class="chat-layout" id="chat-layout">
     <section class="chat-list">
@@ -305,6 +599,7 @@ async function viewChats(main, rest) {
           <select id="chat-number" style="flex:1"><option value="">Todos los números</option>${myNumbers.map((n) => `<option value="${n.id}" ${String(CHAT.number) === String(n.id) ? 'selected' : ''}>${esc(n.label)} · ${esc(n.phone_display)}</option>`).join('')}</select>
           ${isSup() ? `<select id="chat-user" style="flex:1"><option value="">Todas las vendedoras</option>${S.users.filter((u) => u.active).map((u) => `<option value="${u.id}" ${String(CHAT.user) === String(u.id) ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}
         </div>
+        ${offline.map((n) => `<div class="alert warn small" style="margin-top:10px;padding:8px 10px">${ic('alert', 14)}<div class="grow"><b>${esc(n.label)}</b> no está conectado: los mensajes nuevos no llegan.</div><button class="btn sm primary" data-connect="${n.id}">Conectar</button></div>`).join('')}
         <div class="tabs" id="chat-tabs">${filters.map(([k, l]) => `<button data-f="${k}" class="${CHAT.filter === k ? 'active' : ''}">${l}${k === 'demoradas' && S.wa.late ? ` <span class="badge solid">${S.wa.late}</span>` : ''}</button>`).join('')}</div>
       </div>
       <div class="chat-items" id="chat-items"><div class="empty">Cargando…</div></div>
@@ -317,6 +612,7 @@ async function viewChats(main, rest) {
   $('#chat-number').onchange = (e) => { CHAT.number = e.target.value; loadChatList(); };
   if ($('#chat-user')) $('#chat-user').onchange = (e) => { CHAT.user = e.target.value; loadChatList(); };
   $('#new-chat').onclick = () => openNewChat(myNumbers);
+  $$('[data-connect]', main).forEach((b) => b.addEventListener('click', () => openQrModal(myNumbers.find((n) => n.id === Number(b.dataset.connect)), () => route())));
   $('#chat-items').onclick = (e) => { const it = e.target.closest('.chat-item'); if (it) openChat(Number(it.dataset.id)); };
   await loadChatList();
   if (CHAT.openId) openChat(CHAT.openId);
@@ -336,7 +632,7 @@ async function loadChatList() {
   const list = await api('/api/wa/conversations?' + p).catch((e) => { fail(e); return []; });
   const box = $('#chat-items'); if (!box) return;
   box.innerHTML = list.map((c) => {
-    const waiting = c.awaiting_reply ? `<span class="wait-pill ${c.is_late ? 'late' : 'waiting'}" title="Esperando respuesta">${c.is_late ? '⏰ ' : ''}${mins(c.waiting_minutes)}</span>` : '';
+    const waiting = c.awaiting_reply ? `<span class="wait-pill ${c.is_late ? 'late' : 'waiting'}" title="Esperando respuesta">${c.is_late ? ic('clock', 11) : ''}${mins(c.waiting_minutes)}</span>` : '';
     return `<div class="chat-item ${c.id === CHAT.openId ? 'active' : ''} ${c.is_late ? 'late' : ''}" data-id="${c.id}">
       <div class="avatar">${esc(initials(c.contact_name || c.client_name || c.contact_phone))}</div>
       <div class="grow" style="min-width:0">
@@ -352,8 +648,8 @@ async function loadChatList() {
 function msgHtml(m, prevDay) {
   const day = utc(m.created_at)?.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
   const sep = day !== prevDay ? `<div class="day-sep">${esc(day)}</div>` : '';
-  const tick = { simulado: '✓ (simulado)', enviado: '✓', entregado: '✓✓', leido: '<span style="color:#53bdeb">✓✓</span>', fallido: '⚠️ no enviado' }[m.status] || '';
-  return { day, html: `${sep}<div class="msg ${m.direction} ${m.is_supervisor ? 'sup' : ''} ${m.status === 'fallido' ? 'failed' : ''}" ${m.error ? `title="${esc(m.error)}"` : ''}><div class="mbody">${esc(m.body)}</div><div class="mmeta">${m.direction === 'out' && m.user_name ? `<span>${m.is_supervisor ? '🛡️ ' : ''}${esc(m.user_name)}</span>` : ''}<span>${timeOnly(m.created_at)}</span>${m.direction === 'out' ? `<span>${tick}</span>` : ''}</div>
+  const tick = { simulado: `${ic('check', 12)}<span class="sim">simulado</span>`, enviado: ic('check', 12), entregado: ic('check2', 14), leido: `<span class="read">${ic('check2', 14)}</span>`, fallido: `${ic('alert', 12)} no enviado` }[m.status] || '';
+  return { day, html: `${sep}<div class="msg ${m.direction} ${m.is_supervisor ? 'sup' : ''} ${m.status === 'fallido' ? 'failed' : ''}" ${m.error ? `title="${esc(m.error)}"` : ''}><div class="mbody">${esc(m.body)}</div><div class="mmeta">${m.direction === 'out' && m.from_phone ? '<span class="from-phone">Desde el celular</span>' : ''}${m.direction === 'out' && m.user_name ? `<span>${m.is_supervisor ? ic('shield', 11) : ''}${esc(m.user_name)}</span>` : ''}<span>${timeOnly(m.created_at)}</span>${m.direction === 'out' ? `<span>${tick}</span>` : ''}</div>
     ${m.status === 'fallido' && m.error ? `<div class="small" style="color:var(--danger)">${esc(m.error)}</div>` : ''}</div>` };
 }
 
@@ -376,8 +672,14 @@ async function openChat(id) {
   let c;
   try { c = await api(`/api/wa/conversations/${id}`); } catch (e) { fail(e); return; }
   const mine = c.assigned_user_id === S.me.id;
+  const offlineNote = !c.number_connected
+    ? `<div class="alert warn small" style="margin:8px 14px 0;padding:8px 10px">${ic('alert', 14)}<div class="grow">El número <b>${esc(c.number_label)}</b> no está conectado: lo que escriba aquí <b>no le llega al cliente</b>.${c.number_type === 'web' ? ' Conéctelo escaneando el QR con el celular.' : ' Para responder ya, use su WhatsApp.'}</div>
+        ${c.number_type === 'web'
+          ? `<button class="btn sm primary" id="connect-num">Conectar con QR</button>`
+          : `<a class="btn sm wa" id="open-wa" href="https://wa.me/${esc(c.contact_phone)}" target="_blank" rel="noopener">${ic('chat', 13)}Abrir en WhatsApp</a>`}</div>`
+    : '';
   const supNote = isSup() && c.assigned_user_id && !mine
-    ? `<div class="alert info small" style="margin:8px 14px 0;padding:8px 10px">🛡️ <div>Está viendo el chat de <b>${esc(c.assigned_name)}</b>. Si responde, quedará registrado como intervención de supervisión.</div></div>` : '';
+    ? `<div class="alert info small" style="margin:8px 14px 0;padding:8px 10px">${ic('shield', 14)}<div>Está viendo el chat de <b>${esc(c.assigned_name)}</b>. Si responde, quedará registrado como intervención de supervisión.</div></div>` : '';
   $('#chat-main').innerHTML = `
     <div class="chat-head">
       <button class="btn sm ghost" id="back" title="Volver">←</button>
@@ -385,11 +687,11 @@ async function openChat(id) {
       <div class="grow" style="min-width:0"><b>${esc(c.contact_name || '+' + c.contact_phone)}</b>
         <div class="small muted chat-sub">+${esc(c.contact_phone)} · vía ${esc(c.number_label)} (${esc(c.number_phone)})</div></div>
       ${c.awaiting_reply ? `<span class="wait-pill ${c.is_late ? 'late' : 'waiting'}">Esperando ${mins(c.waiting_minutes)}</span>` : ''}
-      <button class="btn sm" id="toggle-status" title="${c.status === 'abierta' ? 'Cerrar chat' : 'Reabrir'}">${c.status === 'abierta' ? '✓<span class="hide-sm"> Cerrar chat</span>' : 'Reabrir'}</button>
+      <button class="btn sm" id="toggle-status" title="${c.status === 'abierta' ? 'Cerrar chat' : 'Reabrir'}">${c.status === 'abierta' ? `${ic('check', 14)}<span class="hide-sm">Cerrar chat</span>` : 'Reabrir'}</button>
     </div>
-    ${supNote}
+    ${offlineNote}${supNote}
     <div class="chat-msgs" id="chat-msgs"></div>
-    <div class="quick" id="quick">${CHAT.templates.filter((t) => t.channel === 'whatsapp').map((t) => `<button class="btn sm" data-tpl="${t.id}">⚡ ${esc(t.name)}</button>`).join('')}</div>
+    <div class="quick" id="quick">${CHAT.templates.filter((t) => t.channel === 'whatsapp').map((t) => `<button class="btn sm" data-tpl="${t.id}">${ic('bolt', 12)}${esc(t.name)}</button>`).join('')}</div>
     <form class="composer" id="composer">
       <textarea name="body" rows="1" placeholder="Escriba un mensaje… (Enter envía, Shift+Enter salto de línea)"></textarea>
       <button class="btn wa">Enviar</button>
@@ -398,6 +700,8 @@ async function openChat(id) {
   $('#back').onclick = () => { CHAT.openId = null; $('#chat-layout').classList.remove('has-open'); history.replaceState(null, '', '#/chats'); };
   $('#toggle-status').onclick = async () => { await api(`/api/wa/conversations/${id}`, { method: 'PATCH', body: { status: c.status === 'abierta' ? 'cerrada' : 'abierta' } }).catch(fail); loadChatList(); openChat(id); };
   const ta = $('#composer textarea');
+  $('#connect-num')?.addEventListener('click', () => openQrModal({ id: c.number_id, label: c.number_label, phone_display: c.number_phone }, () => openChat(id)));
+  $('#open-wa')?.addEventListener('click', (e) => { const t = ta.value.trim(); if (t) e.currentTarget.href = `https://wa.me/${c.contact_phone}?text=${encodeURIComponent(t)}`; });
   ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); } });
   $('#quick').onclick = (e) => {
@@ -442,7 +746,7 @@ async function renderChatSide(c) {
       ${isSup() ? `<select id="assign">${userOptions(c.assigned_user_id)}</select>`
         : c.assigned_user_id ? `<div>${esc(c.assigned_name)}</div>` : `<button class="btn sm primary" id="take">Tomar este chat</button>`}</label>
     ${client ? `<div class="card" style="padding:12px">
-        <div class="row"><b class="grow">${esc(client.company || client.name)}</b>${client.is_fixed_buyer ? '<span class="badge ok">⭐ Fijo</span>' : ''}</div>
+        <div class="row"><b class="grow">${esc(client.company || client.name)}</b>${client.is_fixed_buyer ? `<span class="badge ok">${ic('star', 11)}Fijo</span>` : ''}</div>
         <div class="stat-list small" style="margin-top:6px">
           <div><span class="muted">Compras</span><b>${client.purchases}</b></div>
           <div><span class="muted">Total</span><b>${money(client.total_spent)}</b></div>
@@ -515,14 +819,14 @@ async function viewTeam(main) {
         <td><div class="row"><div class="avatar">${esc(initials(u.name))}</div><b>${esc(u.name)}</b></div></td>
         <td class="right">${u.open_chats}</td>
         <td class="right">${u.waiting ? `<span class="badge warn">${u.waiting}</span>` : '0'}</td>
-        <td class="right">${u.late ? `<span class="badge solid">⏰ ${u.late}</span>` : '<span class="badge ok">0</span>'}</td>
+        <td class="right">${u.late ? `<span class="badge solid">${ic('clock', 11)}${u.late}</span>` : '<span class="badge ok">0</span>'}</td>
         <td class="right">${u.max_wait_min != null ? mins(u.max_wait_min) : '—'}</td>
         <td class="right">${u.avg_response_min != null ? mins(Math.round(u.avg_response_min)) : '—'}</td>
         <td class="right">${u.sent_today}</td>
         <td class="right">${u.interventions_7d}</td>
         <td class="right"><a class="btn sm" href="#/chats?user=${u.id}">Ver chats</a></td></tr>`).join('') || '<tr><td colspan="9" class="empty">Sin vendedoras activas</td></tr>'}</tbody>
     </table></div>
-    <p class="small muted">Las respuestas de supervisores en chats de otra persona se marcan con 🛡️ y quedan en la auditoría.</p>
+    <p class="small muted">Las respuestas de supervisores en chats de otra persona se marcan con el escudo de supervisión y quedan en la auditoría.</p>
   </div>`;
   const t = setInterval(() => { if (!document.hidden) viewTeam(main).catch(() => {}); }, 15000);
   S.cleanup.push(() => clearInterval(t));
@@ -638,13 +942,13 @@ async function openLead(id) {
       ${l.notes ? `<div class="card" style="white-space:pre-wrap">${esc(l.notes)}</div>` : ''}
       <div class="row">
         <button class="btn" id="edit">Editar</button>
-        ${l.status !== 'ganado' ? '<button class="btn primary" id="convert">✓ Ganado → convertir en cliente</button>' : ''}
+        ${l.status !== 'ganado' ? `<button class="btn primary" id="convert">${ic('check', 14)}Ganado: convertir en cliente</button>` : ''}
         ${l.client_id ? `<button class="btn primary" onclick="openSaleForm({client_id:${l.client_id},lead_id:${l.id}})">+ Registrar venta</button>` : ''}
         ${l.status !== 'perdido' ? '<button class="btn" id="lost">Marcar perdido</button>' : ''}
         <button class="btn danger" id="del">Eliminar</button>
       </div>
       <h2 style="margin-top:20px">Actividad</h2>
-      <form class="row" id="act"><select name="type" style="width:130px">${opt([['nota', '📝 Nota'], ['llamada', '📞 Llamada'], ['reunion', '🤝 Reunión'], ['email', '✉️ Email'], ['whatsapp', '💬 WhatsApp'], ['tarea', '✅ Tarea']])}</select>
+      <form class="row" id="act"><select name="type" style="width:130px">${opt([['nota', 'Nota'], ['llamada', 'Llamada'], ['reunion', 'Reunión'], ['email', 'Email'], ['whatsapp', 'WhatsApp'], ['tarea', 'Tarea']])}</select>
         <input name="content" class="grow" placeholder="Registrar actividad…" required style="flex:1"><button class="btn primary">Agregar</button></form>
       <ul class="timeline">${l.activities.map((a) => `<li><div><b>${esc(a.type)}</b> · <span class="small muted">${dateTime(a.created_at)} · ${esc(a.user_name || '')}</span></div><div style="white-space:pre-wrap">${esc(a.content)}</div></li>`).join('') || '<li class="muted">Sin actividad todavía</li>'}</ul>
     </div>`,
@@ -663,7 +967,7 @@ async function viewClients(main, _rest, fixedOnly = false) {
   main.innerHTML = `<div class="page">
     <div class="page-head"><h1>${fixedOnly ? 'Compradores fijos' : 'Clientes'}</h1>
       <div class="actions">${fixedOnly ? '' : '<button class="btn" onclick="download(\'/api/clients/export\')">Exportar</button>'}<button class="btn primary" id="new">+ Nuevo cliente</button></div></div>
-    ${fixedOnly ? `<div class="alert info" style="margin-bottom:14px">⭐ <div>Clientes marcados como fijos o que compraron al menos <b>${esc(S.settings.fixed_min_purchases || 3)} veces</b> en los últimos ${esc(S.settings.fixed_window_days || 180)} días. "Atrasado" = ya pasó su fecha habitual de recompra.</div></div>` : ''}
+    ${fixedOnly ? `<div class="alert info" style="margin-bottom:14px">${ic('star')}<div>Clientes marcados como fijos o que compraron al menos <b>${esc(S.settings.fixed_min_purchases || 3)} veces</b> en los últimos ${esc(S.settings.fixed_window_days || 180)} días. "Atrasado" = ya pasó su fecha habitual de recompra.</div></div>` : ''}
     <div class="filters"><input type="search" id="q" placeholder="Buscar por nombre, empresa, RUC, ciudad…"></div>
     <div id="cl-body"><div class="empty">Cargando…</div></div></div>`;
   $('#new').onclick = () => openClientForm({ is_fixed: fixedOnly ? 1 : 0 }, () => load());
@@ -688,7 +992,7 @@ async function viewClients(main, _rest, fixedOnly = false) {
     } else {
       $('#cl-body').innerHTML = `<div class="card flush table-wrap"><table>
         <thead><tr><th>Cliente</th><th>Contacto</th><th>Segmento</th><th class="right">Compras</th><th class="right">Total comprado</th><th>Última compra</th><th>Responsable</th></tr></thead>
-        <tbody>${rows.map((c) => `<tr class="clickable" data-id="${c.id}"><td><b>${esc(c.company || c.name)}</b> ${c.is_fixed_buyer ? '<span class="badge ok">⭐ Fijo</span>' : ''}<div class="small muted">${esc(c.name)}${c.city ? ' · ' + esc(c.city) : ''}</div></td>
+        <tbody>${rows.map((c) => `<tr class="clickable" data-id="${c.id}"><td><b>${esc(c.company || c.name)}</b> ${c.is_fixed_buyer ? `<span class="badge ok">${ic('star', 11)}Fijo</span>` : ''}<div class="small muted">${esc(c.name)}${c.city ? ' · ' + esc(c.city) : ''}</div></td>
           <td class="small">${esc(c.email || '')}<div>${esc(c.phone || '')}</div></td><td>${c.segment ? `<span class="badge">${esc(c.segment)}</span>` : '—'}</td>
           <td class="right">${c.purchases}</td><td class="right nowrap"><b>${money(c.total_spent)}</b></td><td>${date(c.last_purchase)}</td><td>${esc(c.owner_name || '—')}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Sin clientes</td></tr>'}</tbody></table></div>
         <p class="small muted">${rows.length} clientes</p>`;
@@ -732,7 +1036,7 @@ window.openClientForm = openClientForm;
 async function openClient(id, onChange) {
   const c = await api(`/api/clients/${id}`).catch(fail); if (!c) return;
   const m = modal({
-    title: `${esc(c.company || c.name)} ${c.is_fixed_buyer ? '<span class="badge ok">⭐ Comprador fijo</span>' : ''}`, drawer: true,
+    title: `${esc(c.company || c.name)} ${c.is_fixed_buyer ? `<span class="badge ok">${ic('star', 11)}Comprador fijo</span>` : ''}`, drawer: true,
     body: `<div class="stack">
       <div class="small muted">${esc(c.name)} · ${esc(c.email || 'sin email')} · ${esc(c.phone || 'sin teléfono')}${c.tax_id ? ' · RUC ' + esc(c.tax_id) : ''}${c.city ? ' · ' + esc(c.city) : ''}</div>
       <div class="grid g4" style="gap:10px">
@@ -743,8 +1047,8 @@ async function openClient(id, onChange) {
       </div>
       <div class="row">
         <button class="btn primary" id="sale">+ Registrar venta</button>
-        ${c.phone ? '<button class="btn wa" id="wa">💬 WhatsApp</button>' : ''}
-        <button class="btn" id="msg">✉️ Enviar mensaje</button>
+        ${c.phone ? `<button class="btn wa" id="wa">${ic('chat', 14)}WhatsApp</button>` : ''}
+        <button class="btn" id="msg">${ic('mail', 14)}Enviar mensaje</button>
         <button class="btn" id="edit">Editar</button>
         ${isSup() ? '<button class="btn danger" id="del">Eliminar</button>' : ''}
       </div>
@@ -754,7 +1058,7 @@ async function openClient(id, onChange) {
       </tbody></table></div></div>
       <div><h3>Mensajes enviados</h3>${c.messages.map((x) => `<div class="small" style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="badge">${esc(x.channel)}</span> ${dateTime(x.created_at)} · ${esc(x.user_name || '')} ${x.status === 'error' ? '<span class="badge danger">error</span>' : ''}<div class="muted" style="white-space:pre-wrap">${esc((x.subject ? x.subject + ' — ' : '') + x.body.slice(0, 200))}</div></div>`).join('') || '<div class="muted small">Sin mensajes</div>'}</div>
       <div><h3>Actividad</h3>
-        <form class="row" id="act"><select name="type" style="width:130px">${opt([['nota', '📝 Nota'], ['llamada', '📞 Llamada'], ['reunion', '🤝 Reunión'], ['tarea', '✅ Tarea']])}</select><input name="content" placeholder="Registrar actividad…" required style="flex:1"><button class="btn primary">Agregar</button></form>
+        <form class="row" id="act"><select name="type" style="width:130px">${opt([['nota', 'Nota'], ['llamada', 'Llamada'], ['reunion', 'Reunión'], ['tarea', 'Tarea']])}</select><input name="content" placeholder="Registrar actividad…" required style="flex:1"><button class="btn primary">Agregar</button></form>
         <ul class="timeline">${c.activities.map((a) => `<li><b>${esc(a.type)}</b> · <span class="small muted">${dateTime(a.created_at)} · ${esc(a.user_name || '')}</span><div>${esc(a.content)}</div></li>`).join('')}</ul></div>
       ${c.notes ? `<div class="card" style="white-space:pre-wrap">${esc(c.notes)}</div>` : ''}
     </div>`,
@@ -794,8 +1098,9 @@ async function openMessageForm(c, onSent) {
     try {
       const r = await api(`/api/clients/${c.id}/message`, { body: formData(f) });
       if (r.status === 'error') return toast('Error al enviar: ' + r.error, 'error');
-      if (r.wa_link) window.open(r.wa_link, '_blank', 'noopener');
-      toast('Mensaje enviado'); m.close(); onSent?.();
+      m.close();
+      if (r.status === 'manual') return manualSendDialog([r], onSent);
+      toast('Mensaje enviado'); onSent?.();
     } catch (e) { fail(e); }
   };
 }
@@ -872,7 +1177,7 @@ async function openSaleForm(pre = {}, onSaved) {
     $('#total', m.root).textContent = money(t);
   };
   const addRow = () => {
-    tbody.insertAdjacentHTML('beforeend', `<tr><td><input name="prod" list="prods" placeholder="Producto o servicio"></td><td><input name="q" type="number" min="0" step="any" value="1"></td><td><input name="p" type="number" min="0" step="any"></td><td class="right st">0</td><td><button type="button" class="btn sm ghost rm">✕</button></td></tr>`);
+    tbody.insertAdjacentHTML('beforeend', `<tr><td><input name="prod" list="prods" placeholder="Producto o servicio"></td><td><input name="q" type="number" min="0" step="any" value="1"></td><td><input name="p" type="number" min="0" step="any"></td><td class="right st">0</td><td><button type="button" class="btn sm ghost rm icon-btn" aria-label="Quitar">${ic('x', 14)}</button></td></tr>`);
     const tr = tbody.lastElementChild;
     $('[name=prod]', tr).onchange = (e) => { const p = products.find((x) => x.product === e.target.value); if (p && !$('[name=p]', tr).value) { $('[name=p]', tr).value = p.price; recalc(); } };
     $('.rm', tr).onclick = () => { tr.remove(); recalc(); };
@@ -893,7 +1198,7 @@ async function openSaleForm(pre = {}, onSaved) {
     if (!d.client_id) return toast('Elija un cliente de la lista o cree uno nuevo', 'error');
     d.items = $$('tr', tbody).map((tr) => ({ product: $('[name=prod]', tr).value, quantity: $('[name=q]', tr).value, unit_price: $('[name=p]', tr).value })).filter((i) => i.product.trim());
     if (pre.lead_id) d.lead_id = pre.lead_id;
-    try { await api('/api/sales', { body: d }); m.close(); toast('Venta registrada ✔'); onSaved?.(); if (!onSaved && location.hash.startsWith('#/ventas')) route(); } catch (e) { fail(e); }
+    try { await api('/api/sales', { body: d }); m.close(); toast('Venta registrada'); onSaved?.(); if (!onSaved && location.hash.startsWith('#/ventas')) route(); } catch (e) { fail(e); }
   };
 }
 window.openSaleForm = openSaleForm;
@@ -910,7 +1215,7 @@ function importDialog(kind, columns, onDone) {
     try {
       const csv = await readFile($('#file', m.root));
       const r = await api(`/api/${kind}/import`, { body: { csv } });
-      $('#res', m.root).innerHTML = `<div class="alert info"><div>✔ ${kind === 'sales' ? `${r.created_sales} ventas y ${r.created_clients} clientes nuevos importados` : `${r.created} leads importados`}${r.errors.length ? `<br>${r.errors.length} filas con error:<br><span class="small">${r.errors.slice(0, 10).map(esc).join('<br>')}</span>` : ''}</div></div>`;
+      $('#res', m.root).innerHTML = `<div class="alert info">${ic('check')}<div>${kind === 'sales' ? `${r.created_sales} ventas y ${r.created_clients} clientes nuevos importados` : `${r.created} leads importados`}${r.errors.length ? `<br>${r.errors.length} filas con error:<br><span class="small">${r.errors.slice(0, 10).map(esc).join('<br>')}</span>` : ''}</div></div>`;
       onDone?.();
     } catch (e) { fail(e); }
   };
@@ -922,7 +1227,7 @@ async function viewFollowups(main) {
   const templates = await api('/api/templates');
   main.innerHTML = `<div class="page">
     <div class="page-head"><div><h1>Seguimientos post-compra</h1><div class="muted">Clientes que compraron hace ${esc(S.settings.followup_days)} días y no volvieron a comprar. Se generan automáticamente cada hora.</div></div>
-      <div class="actions"><button class="btn" id="gen">↻ Buscar nuevos</button></div></div>
+      <div class="actions"><button class="btn" id="gen">${ic('refresh', 14)}Buscar nuevos</button></div></div>
     <div class="tabs" id="ft"><button data-s="pendiente" class="active">Pendientes</button><button data-s="enviado">Enviados</button><button data-s="omitido">Omitidos</button></div>
     <div class="row" id="bulk" style="margin-bottom:12px">
       <select id="b-tpl" style="width:auto">${templates.map((t) => `<option value="${t.id}" data-ch="${t.channel}">${esc(t.name)}</option>`).join('')}</select>
@@ -939,7 +1244,7 @@ async function viewFollowups(main) {
         <td class="nowrap">${date(f.sale_date)}<div class="small muted">hace ${f.days_since} días</div></td>
         <td class="small">${esc(f.products || '')}</td><td class="right nowrap">${money(f.sale_total)}</td><td>${esc(f.seller_name || '—')}</td>
         <td class="nowrap">${status === 'pendiente' ? `<span class="${f.due_date <= today() ? 'badge warn' : 'badge'}">${date(f.due_date)}</span>` : `${dateTime(f.sent_at)}${f.channel ? ` <span class="badge">${esc(f.channel)}</span>` : ''}<div class="small muted">${esc(f.sent_by_name || '')}</div>`}</td>
-        <td class="right nowrap">${status === 'pendiente' ? `<button class="btn sm primary" data-send="${f.id}">Enviar</button> <button class="btn sm ghost" data-skip="${f.id}" title="Omitir">Omitir</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">${status === 'pendiente' ? '🎉 No hay seguimientos pendientes' : 'Nada por aquí'}</td></tr>`}</tbody></table></div>`;
+        <td class="right nowrap">${status === 'pendiente' ? `<button class="btn sm primary" data-send="${f.id}">Enviar</button> <button class="btn sm ghost" data-skip="${f.id}" title="Omitir">Omitir</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">${status === 'pendiente' ? 'Todo al día: no hay seguimientos pendientes' : 'Nada por aquí'}</td></tr>`}</tbody></table></div>`;
     const upd = () => { const n = $$('.sel:checked').length; $('#b-send').disabled = !n; $('#b-count').textContent = n ? `${n} seleccionados` : ''; };
     $('#all')?.addEventListener('change', (e) => { $$('.sel').forEach((c) => (c.checked = e.target.checked)); upd(); });
     $$('.sel').forEach((c) => (c.onchange = upd)); upd();
@@ -957,8 +1262,10 @@ async function viewFollowups(main) {
     if (!(await confirmDialog(`¿Enviar "${tplSel.selectedOptions[0].text}" a ${ids.length} cliente(s)?`, 'Enviar'))) return;
     try {
       const r = await api('/api/followups/bulk-send', { body: { ids, template_id: Number(tplSel.value), channel: tplSel.selectedOptions[0].dataset.ch } });
-      toast(`${r.sent} enviados${r.failed ? `, ${r.failed} con error` : ''}`, r.failed ? 'error' : '');
-      if (r.failed) console.table(r.results.filter((x) => !x.ok));
+      if (r.sent || r.failed) toast(`${r.sent} enviados${r.failed ? `, ${r.failed} con error` : ''}`, r.failed ? 'error' : '');
+      if (r.failed) console.table(r.results.filter((x) => !x.ok && !x.manual));
+      const manual = r.results.filter((x) => x.manual);
+      if (manual.length) manualSendDialog(manual, () => { load(); refreshSummary(); });
       load(); refreshSummary();
     } catch (e) { fail(e); }
   };
@@ -984,8 +1291,9 @@ async function openFollowupSend(id, templates, onDone) {
     try {
       const r = await api(`/api/followups/${id}/send`, { body: formData($('#f', m.root)) });
       if (r.status === 'error') return toast('Error: ' + r.error, 'error');
-      if (r.wa_link) window.open(r.wa_link, '_blank', 'noopener');
-      toast(r.provider === 'whatsapp_business' ? 'Enviado por WhatsApp Business ✔' : 'Seguimiento enviado ✔'); m.close(); onDone?.();
+      m.close();
+      if (r.status === 'manual') return manualSendDialog([r], onDone);
+      toast(r.provider === 'whatsapp_business' ? 'Enviado por WhatsApp Business' : 'Seguimiento enviado'); onDone?.();
     } catch (e) { fail(e); }
   };
 }
@@ -1026,22 +1334,26 @@ async function viewSettings(main) {
   const [st, users, numbers, wacfg] = await Promise.all([api('/api/settings'), api('/api/users'), api('/api/wa/numbers'), api('/api/wa/config')]);
   S.users = users;
   const sellers = users.filter((u) => u.active);
-  const webhookUrl = `${location.origin}/webhooks/whatsapp`;
+  const webhookUrl = `${location.origin}${wacfg.webhook_path || '/webhooks/whatsapp'}`;
   const admins = users.filter((u) => u.role === 'admin' && u.active).length;
   main.innerHTML = `<div class="page">
     <div class="page-head"><h1>Configuración</h1></div>
-    <div class="tabs" id="st-tabs"><button data-t="wa" class="active">💬 WhatsApp Business</button><button data-t="users">👥 Usuarios</button><button data-t="gen">⚙️ General y seguimientos</button></div>
+    <div class="tabs" id="st-tabs"><button data-t="wa" class="active">${ic('chat', 14)}WhatsApp Business</button><button data-t="users">${ic('users', 14)}Usuarios</button><button data-t="gen">${ic('settings', 14)}Marca y reglas</button></div>
 
     <section data-p="wa">
       <div class="page-head" style="margin-bottom:10px"><div><h2 style="margin:0">Números conectados (${numbers.filter((n) => n.active).length} / ${esc(wacfg.max_numbers)})</h2>
         <div class="small muted">Cada número se asigna a una o varias vendedoras. Los administradores ven todos.</div></div>
         <div class="actions"><button class="btn" id="sim">Simular mensaje entrante</button><button class="btn primary" id="add-num">+ Conectar número</button></div></div>
-      <div class="card flush table-wrap" style="margin-bottom:16px"><table><thead><tr><th>Número</th><th>Estado</th><th>Atendido por</th><th>Plantilla (+24 h)</th><th class="right">Chats abiertos</th><th></th></tr></thead><tbody>
+      <div class="card flush table-wrap" style="margin-bottom:16px"><table><thead><tr><th>Número</th><th>Estado</th><th>Atendido por</th><th class="right">Chats abiertos</th><th></th></tr></thead><tbody>
         ${numbers.map((n) => `<tr><td><b>${esc(n.label)}</b><div class="small muted">${esc(n.phone_display)}${n.phone_number_id ? ' · ID ' + esc(n.phone_number_id) : ''}</div></td>
-          <td>${!n.active ? '<span class="badge">Inactivo</span>' : n.connected ? '<span class="badge ok">● Conectado</span>' : '<span class="badge warn">Simulado (sin token)</span>'}</td>
+          <td>${numberStatusBadge(n)}${n.connection_type === 'web' && n.web_error && n.web_status !== 'connected' ? `<div class="small" style="color:var(--danger);max-width:260px">${esc(n.web_error)}</div>` : ''}</td>
           <td class="small">${n.user_ids.map((id) => esc(users.find((u) => u.id === id)?.name || '?')).join(', ') || '<span class="down">Nadie asignado</span>'}</td>
-          <td class="small">${esc(n.template_name || '—')}</td><td class="right">${n.open_chats}</td>
-          <td class="right"><button class="btn sm" data-num="${n.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Sin números conectados</td></tr>'}
+          <td class="right">${n.open_chats}</td>
+          <td class="right nowrap">${n.connection_type === 'web' && n.active
+            ? (n.web_status === 'connected'
+              ? `<button class="btn sm ghost" data-web-out="${n.id}">Desconectar</button>`
+              : `<button class="btn sm primary" data-qr="${n.id}">${ic('bolt', 13)}Conectar con QR</button>`)
+            : ''} <button class="btn sm" data-num="${n.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Todavía no hay números. Toque "+ Conectar número".</td></tr>'}
       </tbody></table></div>
       <div class="grid g2">
         <div class="card stack"><h2>Conexión con Meta (webhook)</h2>
@@ -1073,8 +1385,17 @@ async function viewSettings(main) {
         <h2 style="margin:0">Marca</h2>
         <div class="form-grid">
           <label class="field"><span>Nombre de la empresa</span><input name="company_name" value="${esc(st.company_name)}" required></label>
-          <label class="field"><span>Color principal</span><div class="row"><input type="color" name="brand_color" value="${esc(st.brand_color || '#0f766e')}" style="width:56px;padding:2px;height:36px"><span class="small muted">Se aplica a botones, menú y destacados</span></div></label>
-          <label class="field full"><span>URL del logo (cuadrado, PNG/SVG)</span><input name="logo_url" value="${esc(st.logo_url)}" placeholder="https://miempresa.com/logo.png"></label>
+          <label class="field"><span>Color principal</span><div class="row"><input type="color" name="brand_color" value="${esc(st.brand_color || '#8fb0cc')}" style="width:56px;padding:2px;height:36px"><span class="small muted">Se aplica a botones, menú y destacados</span></div></label>
+          <div class="field full"><span>Logo de la empresa</span>
+            <div class="logo-up">
+              <div class="logo-prev" id="logo-prev">${st.logo_url ? `<img src="${esc(st.logo_url)}" alt="">` : '<span class="muted small">Sin logo</span>'}</div>
+              <div class="stack" style="flex:1">
+                <div class="row"><label class="btn sm" for="logo-file">${ic('plus', 14)}Subir logo</label><input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp" hidden>
+                  <button type="button" class="btn sm ghost" id="logo-clear" ${st.logo_url ? '' : 'hidden'}>Quitar</button></div>
+                <span class="small muted">PNG, JPG o WebP. Ideal con fondo transparente. Se ajusta solo al tamaño.</span>
+              </div>
+            </div>
+            <input type="hidden" name="logo_url" value="${esc(st.logo_url)}"></div>
         </div>
         <h2 style="margin:8px 0 0">Listas del negocio <span class="small muted" style="font-weight:400">(separadas por coma)</span></h2>
         <div class="form-grid">
@@ -1097,30 +1418,71 @@ async function viewSettings(main) {
     </section></div>`;
 
   $('#st-tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $$('#st-tabs button').forEach((x) => x.classList.toggle('active', x === b)); $$('[data-p]', main).forEach((p) => (p.hidden = p.dataset.p !== b.dataset.t)); };
+  // Logo: se redimensiona en el navegador (máx. 600×200) y se guarda como PNG
+  $('#logo-file').onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer la imagen')); i.src = url; });
+      const k = Math.min(1, 600 / img.width, 200 / img.height);
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/png');
+      if (data.length > 400000) throw new Error('El logo es muy pesado incluso reducido. Pruebe con otro archivo.');
+      $('#gen [name=logo_url]').value = data;
+      $('#logo-prev').innerHTML = `<img src="${data}" alt="">`;
+      $('#logo-clear').hidden = false;
+      toast('Logo listo: presione Guardar para aplicarlo');
+    } catch (err) { fail(err); }
+  };
+  $('#logo-clear').onclick = () => { $('#gen [name=logo_url]').value = ''; $('#logo-prev').innerHTML = '<span class="muted small">Sin logo</span>'; $('#logo-clear').hidden = true; };
   $('#gen').onsubmit = async (e) => { e.preventDefault(); try { const r = await api('/api/settings', { method: 'PUT', body: formData(e.target) }); Object.assign(S.settings, r); applyBranding(); $('#app').innerHTML = ''; await route(); $('[data-t=gen]')?.click(); toast('Configuración guardada'); } catch (err) { fail(err); } };
   $('#wacfg').onsubmit = async (e) => { e.preventDefault(); try { await api('/api/wa/config', { method: 'PUT', body: formData(e.target) }); toast('Guardado'); viewSettings(main); } catch (err) { fail(err); } };
 
-  const numberForm = (n = { active: 1, user_ids: [], template_lang: 'es' }) => {
+  const numberForm = (n = { active: 1, user_ids: [], template_lang: 'es', connection_type: 'web' }) => {
+    const type = n.connection_type || 'web';
     const m = modal({
-      title: n.id ? `Editar ${esc(n.label)}` : 'Conectar número de WhatsApp Business',
+      title: n.id ? `Editar ${esc(n.label)}` : 'Conectar número de WhatsApp',
       body: `<form class="form-grid" id="f">
+        <div class="field full"><span>Tipo de conexión</span>
+          <div class="conn-types">
+            <label class="conn-type"><input type="radio" name="connection_type" value="web" ${type === 'web' ? 'checked' : ''}>
+              <b>${ic('bolt', 15)}WhatsApp Web (escanear QR)</b><span>Se conecta en un minuto con el celular de la vendedora. Ella sigue usando su teléfono y todo se ve en el CRM. No es la vía oficial de Meta.</span></label>
+            <label class="conn-type"><input type="radio" name="connection_type" value="api" ${type === 'api' ? 'checked' : ''}>
+              <b>${ic('shield', 15)}API oficial de Meta</b><span>La más estable y sin riesgo de bloqueo. Requiere datos de Meta (Phone Number ID y token) y plantillas aprobadas.</span></label>
+          </div></div>
         <label class="field"><span>Nombre interno *</span><input name="label" value="${esc(n.label)}" placeholder="Ventas Carla" required></label>
-        <label class="field"><span>Número visible *</span><input name="phone_display" value="${esc(n.phone_display)}" placeholder="+595 981 000 000" required></label>
-        <label class="field"><span>Phone Number ID (Meta)</span><input name="phone_number_id" value="${esc(n.phone_number_id)}" placeholder="1234567890"></label>
-        <label class="field"><span>Token de acceso permanente ${n.connected ? '<span class="badge ok">guardado</span>' : ''}</span><input name="access_token" type="password" autocomplete="off" placeholder="${n.connected ? 'Dejar vacío para mantener' : 'EAAG…'}"></label>
-        <label class="field"><span>Plantilla aprobada para +24 h</span><input name="template_name" value="${esc(n.template_name)}" placeholder="seguimiento_cliente"></label>
-        <label class="field"><span>Idioma de la plantilla</span><input name="template_lang" value="${esc(n.template_lang || 'es')}"></label>
+        <label class="field"><span>Número *</span><input name="phone_display" value="${esc(n.phone_display)}" placeholder="+595 981 000 000" required></label>
+        <label class="field api-only"><span>Phone Number ID (Meta)</span><input name="phone_number_id" value="${esc(n.phone_number_id)}" placeholder="1234567890"></label>
+        <label class="field api-only"><span>Token de acceso permanente ${n.connected ? '<span class="badge ok">guardado</span>' : ''}</span><input name="access_token" type="password" autocomplete="off" placeholder="${n.connected ? 'Dejar vacío para mantener' : 'EAAG…'}"></label>
+        <label class="field api-only"><span>Plantilla aprobada para +24 h</span><input name="template_name" value="${esc(n.template_name)}" placeholder="seguimiento_cliente"></label>
+        <label class="field api-only"><span>Idioma de la plantilla</span><input name="template_lang" value="${esc(n.template_lang || 'es')}"></label>
         <div class="field full"><span class="small muted" style="display:block;margin-bottom:6px">Atendido por</span><div class="row">${sellers.map((u) => `<label class="badge" style="cursor:pointer;padding:5px 10px"><input type="checkbox" name="u" value="${u.id}" ${n.user_ids.includes(u.id) ? 'checked' : ''}> ${esc(u.name)}</label>`).join('')}</div></div>
         <label class="row full"><input type="checkbox" name="active" ${n.active ? 'checked' : ''}> Número activo</label>
-        <p class="small muted full" style="margin:0">Sin Phone Number ID y token, el número funciona en modo simulado (para capacitar al equipo). Los datos se obtienen en Meta Business → WhatsApp → Configuración de la API.</p></form>`,
-      foot: `${n.connected ? '<button class="btn danger" id="clear">Desconectar token</button>' : ''}<button class="btn" data-close>Cancelar</button><button class="btn primary" id="save">Guardar</button>`,
+        <p class="small muted full api-only" style="margin:0">Sin Phone Number ID y token el número no envía de verdad. Los datos se obtienen en Meta Business → WhatsApp → Configuración de la API.</p>
+        <p class="small muted full web-only" style="margin:0">Al guardar se muestra el código QR para escanearlo con el celular de este número.</p></form>`,
+      foot: `${n.connected && n.connection_type === 'api' ? '<button class="btn danger" id="clear">Desconectar token</button>' : ''}<button class="btn" data-close>Cancelar</button><button class="btn primary" id="save">Guardar</button>`,
     });
     const save = async (extra = {}) => {
       const f = $('#f', m.root); if (!f.reportValidity()) return;
       const d = formData(f); delete d.u;
       d.user_ids = $$('[name=u]:checked', m.root).map((x) => Number(x.value));
-      try { await api(n.id ? `/api/wa/numbers/${n.id}` : '/api/wa/numbers', { method: n.id ? 'PUT' : 'POST', body: { ...d, ...extra } }); m.close(); toast('Número guardado'); viewSettings(main); } catch (e) { fail(e); }
+      try {
+        const r = await api(n.id ? `/api/wa/numbers/${n.id}` : '/api/wa/numbers', { method: n.id ? 'PUT' : 'POST', body: { ...d, ...extra } });
+        m.close(); toast('Número guardado');
+        const id = n.id || r.id;
+        if (d.connection_type === 'web' && d.active && !(n.id && n.web_status === 'connected')) {
+          openQrModal({ ...n, ...d, id }, () => viewSettings(main));
+        } else viewSettings(main);
+      } catch (e) { fail(e); }
     };
+    const syncType = () => {
+      const web = $('[name=connection_type]:checked', m.root).value === 'web';
+      $$('.api-only', m.root).forEach((el) => { el.hidden = web; });
+      $$('.web-only', m.root).forEach((el) => { el.hidden = !web; });
+    };
+    $$('[name=connection_type]', m.root).forEach((r) => r.addEventListener('change', syncType));
+    syncType();
     $('#save', m.root).onclick = () => save();
     $('#clear', m.root)?.addEventListener('click', () => save({ clear_token: true }));
   };
@@ -1156,6 +1518,13 @@ async function viewSettings(main) {
   $('#add-user').onclick = () => userForm();
   main.addEventListener('click', (e) => {
     const nb = e.target.closest('[data-num]'); if (nb) numberForm(numbers.find((n) => n.id === Number(nb.dataset.num)));
+    const qb = e.target.closest('[data-qr]'); if (qb) openQrModal(numbers.find((n) => n.id === Number(qb.dataset.qr)), () => viewSettings(main));
+    const ob = e.target.closest('[data-web-out]');
+    if (ob) {
+      const num = numbers.find((n) => n.id === Number(ob.dataset.webOut));
+      confirmDialog(`¿Desconectar ${num.label} del CRM? El celular se desvincula y los mensajes dejan de llegar al CRM hasta volver a escanear el QR.`, 'Desconectar')
+        .then((ok) => ok && api(`/api/wa/numbers/${num.id}/web/logout`, { body: {} }).then(() => { toast('Número desconectado'); viewSettings(main); }).catch(fail));
+    }
     const ub = e.target.closest('[data-user]'); if (ub) userForm(users.find((u) => u.id === Number(ub.dataset.user)));
   });
 }
@@ -1163,7 +1532,7 @@ async function viewSettings(main) {
 // ================= Auditoría =================
 async function viewAudit(main) {
   const rows = await api('/api/audit');
-  const label = { login: 'Inició sesión', crear: 'Creó', editar: 'Editó', eliminar: 'Eliminó', convertir: 'Convirtió', importar: 'Importó', enviar_mensaje: 'Envió mensaje', omitir: 'Omitió', reasignar: 'Reasignó', intervencion_supervisor: '🛡️ Intervino en chat', generar_seguimientos: 'Generó seguimientos' };
+  const label = { login: 'Inició sesión', crear: 'Creó', editar: 'Editó', eliminar: 'Eliminó', convertir: 'Convirtió', importar: 'Importó', enviar_mensaje: 'Envió mensaje', omitir: 'Omitió', reasignar: 'Reasignó', intervencion_supervisor: 'Intervino en chat', generar_seguimientos: 'Generó seguimientos' };
   main.innerHTML = `<div class="page"><div class="page-head"><h1>Auditoría</h1><div class="muted">Últimas 300 acciones</div></div>
     <div class="card flush table-wrap"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td class="nowrap small">${dateTime(r.created_at)}</td><td>${esc(r.user_name || '—')}</td><td>${esc(label[r.action] || r.action)}</td>

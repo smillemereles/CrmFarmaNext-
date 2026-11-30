@@ -1,0 +1,41 @@
+# East.dev CRM en modo plataforma (SaaS) con HTTPS automático.
+#
+# Requisitos: un servidor Linux con Docker (ej. VPS de 2 GB) y un dominio apuntando a su IP.
+#   1) cp deploy/.env.example deploy/.env   y complete los valores
+#   2) docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#
+# Caddy obtiene y renueva el certificado HTTPS solo.
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CRM_MODE: saas
+      CRM_DATA_DIR: /data
+      CRM_SECURE_COOKIE: "1"
+      PLATFORM_NAME: ${PLATFORM_NAME:-East.dev}
+      PLATFORM_CONTACT_EMAIL: ${PLATFORM_CONTACT_EMAIL}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD}
+      CRM_TRIAL_DAYS: ${CRM_TRIAL_DAYS:-14}
+    volumes:
+      - crm-data:/data
+    expose: ["3000"]
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [app]
+
+volumes:
+  crm-data:
+  caddy-data:
+  caddy-config:

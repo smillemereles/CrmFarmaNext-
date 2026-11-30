@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>East.dev CRM · Ventas, WhatsApp y seguimiento en una sola plataforma</title>
+  <meta name="description" content="El CRM de East.dev une WhatsApp Business, ventas y seguimiento post-compra. Su equipo responde a tiempo, los supervisores ven todo y ningún cliente queda sin seguimiento.">
+  <meta name="theme-color" content="#050507">
+  <meta property="og:title" content="East.dev CRM">
+  <meta property="og:description" content="Ventas, WhatsApp Business y seguimiento de clientes en una sola plataforma.">
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="logo" href="/" aria-label="East.dev"><img src="/brand/east-wordmark-light.png" alt="East.dev"></a>
+      <nav class="nav-links">
+        <a href="#producto">Producto</a><a href="#whatsapp">WhatsApp</a><a href="#precios">Precios</a><a href="#preguntas">Preguntas</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn ghost" href="/app">Iniciar sesión</a>
+        <a class="btn primary" href="/registro">Probar gratis</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="sunrise"></div>
+      <div class="wrap">
+        <div class="hero-copy">
+          <div class="eyebrow reveal"><span class="pulse"></span>CRM para equipos comerciales</div>
+          <h1 class="reveal d1"><span class="grad">Venda más.</span><br><span class="grad">No pierda</span> <span class="acc">ni un cliente.</span></h1>
+          <p class="lead reveal d2">WhatsApp Business, ventas y seguimiento post-compra en una sola plataforma. Su equipo responde a tiempo, los supervisores ven cada conversación y el sistema le recuerda a quién volver a escribirle.</p>
+          <div class="hero-ctas reveal d3">
+            <a class="btn primary lg" href="/registro">Empezar prueba gratis <svg class="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            <a class="btn lg" href="#producto">Ver cómo funciona</a>
+          </div>
+          <div class="hero-note reveal d3"><span id="trial-days">14</span> días gratis · Sin tarjeta · Se configura en minutos</div>
+        </div>
+
+        <div class="mock-wrap reveal">
+          <div class="float-card f1"><span class="muted">Ventas del mes</span><b id="fc-sales">US$ 0</b><span style="color:var(--ok);font-size:12px">▲ 18% vs. mes anterior</span></div>
+          <div class="float-card f2"><span class="muted">Seguimientos de hoy</span><b>12 clientes</b><span class="muted" style="font-size:12px">compraron hace 30 días</span></div>
+          <div class="mock" id="mock">
+            <div class="mock-bar"><i></i><i></i><i></i><span class="url">app.east.dev / chats</span></div>
+            <div class="mock-body">
+              <div class="m-side">
+                <div>Inicio</div><div class="on">Chats WhatsApp <span class="b" id="m-badge">2</span></div><div>Supervisión</div><div>Leads</div><div>Clientes</div><div>Compradores fijos</div><div>Ventas</div><div>Seguimientos</div>
+              </div>
+              <div class="m-list" id="m-list"></div>
+              <div class="m-chat">
+                <div class="m-chat-head"><div class="m-av">FC</div><div><b style="font-weight:500">Farmacia Central</b><div class="muted" style="font-size:11.5px">vía Ventas 1 · Carla</div></div></div>
+                <div class="m-msgs" id="m-msgs"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" style="padding:40px 0 0">
+      <div class="facts reveal">
+        <div><b><span data-n="10">0</span></b><span>números de WhatsApp Business en una sola bandeja</span></div>
+        <div><b><span data-n="30">0</span> días</b><span>seguimiento post-compra automático</span></div>
+        <div><b>A · B · C</b><span>clasificación automática de leads</span></div>
+        <div><b>24/7</b><span>alertas cuando un cliente espera respuesta</span></div>
+      </div>
+    </section>
+
+    <section class="sec" id="producto">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">Producto</div>
+          <h2>Todo el proceso comercial. <span class="dim">En un solo lugar.</span></h2>
+          <p>Desde el primer mensaje hasta la recompra: su equipo deja de trabajar con planillas, celulares sueltos y memoria.</p>
+        </div>
+        <div class="bento">
+          <article class="tile w4 reveal" id="whatsapp">
+            <div class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l1.9-5.4A8.5 8.5 0 1 1 21 11.5Z"/></svg></div>
+            <h3>Bandeja de WhatsApp Business para todo el equipo</h3>
+            <p>Conecte hasta 10 números con la API oficial de Meta. Cada vendedora responde desde su computadora, con el historial de compras del cliente al costado.</p>
+            <div class="viz chips"><span class="chip hot">Ventas 1 · Carla</span><span class="chip">Ventas 2 · María</span><span class="chip">Ventas 3 · Belén</span><span class="chip">Mayorista</span><span class="chip">Sucursal Luque</span></div>
+          </article>
+          <article class="tile w2 reveal d1">
+            <div class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></div>
+            <h3>Ventas y métricas</h3>
+            <p>Cargue ventas o impórtelas desde Excel. Vea el mes, el ticket promedio y el ranking del equipo.</p>
+            <div class="viz bars"><i style="height:45%"></i><i style="height:62%"></i><i style="height:52%"></i><i style="height:70%"></i><i style="height:58%"></i><i style="height:88%"></i></div>
+          </article>
+          <article class="tile w3 reveal">
+            <div class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.6 3.4 8.3 8 9 4.6-.7 8-4.4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            <h3>Supervisión en tiempo real</h3>
+            <p>Los administradores ven todas las conversaciones, responden cuando alguien se demora y reasignan chats. Cada intervención queda registrada.</p>
+            <div class="viz team-rows"><div><span>Carla Gómez</span><span class="muted">3 chats</span><span class="late">2 demorados</span></div><div><span>María Fernández</span><span class="muted">4 chats</span><span class="ok">al día</span></div><div><span>Belén Acosta</span><span class="muted">2 chats</span><span class="ok">al día</span></div></div>
+          </article>
+          <article class="tile w3 reveal d1">
+            <div class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg></div>
+            <h3>Seguimiento a los 30 días, automático</h3>
+            <p>El sistema detecta a quién le vendió hace un mes y no volvió a comprar, y le prepara el mensaje con su nombre y lo que compró.</p>
+            <div class="viz timeline-mini"><div><i class="d on"></i><b>Día 0</b> Venta registrada</div><div><i class="d"></i><b>Día 30</b> Seguimiento listo para enviar</div><div><i class="d"></i><b>Recompra</b> El seguimiento se cierra solo</div></div>
+          </article>
+          <article class="tile w2 reveal">
+            <div class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div>
+            <h3>Leads clasificados</h3>
+            <p>Puntaje de 0 a 100 y clase A/B/C según temperatura, etapa y valor. Su equipo sabe a quién llamar primero.</p>
+            <div class="viz chips"><span class="chip a">A · 82 pts</span><span class="chip b">B · 54 pts</span><span class="chip">C · 18 pts</span></div>
+          </article>
+          <article class="tile w2 reveal d1">
+            <div class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg></div>
+            <h3>Compradores fijos</h3>
+            <p>Detecta quién recompra, cada cuántos días, y le avisa cuando un cliente habitual se atrasa.</p>
+          </article>
+          <article class="tile w2 reveal d2">
+            <div class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <h3>Sus datos, aislados</h3>
+            <p>Cada empresa tiene su propia base de datos, roles por usuario, auditoría de acciones y copias de seguridad diarias.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap"><div class="divider"></div></div>
+
+    <section class="sec">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">Cómo empezar</div>
+          <h2>De la prueba a vender <span class="dim">en una tarde.</span></h2>
+        </div>
+        <div class="steps">
+          <div class="step reveal"><h3>Cree su cuenta</h3><p>Nombre de la empresa, su email y listo. Entra directo al CRM, sin tarjeta.</p></div>
+          <div class="step reveal d1"><h3>Sume a su equipo y sus números</h3><p>Invite a sus vendedoras, conecte sus números de WhatsApp Business y cargue sus ventas desde Excel.</p></div>
+          <div class="step reveal d2"><h3>Venda con seguimiento</h3><p>Responda desde la bandeja, supervise los tiempos de respuesta y envíe los seguimientos que el sistema le prepara.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="precios" style="padding-top:40px">
+      <div class="wrap">
+        <div class="sec-head center reveal">
+          <div class="eyebrow">Precios</div>
+          <h2>Un plan para cada etapa.</h2>
+          <p>Todos los planes empiezan con <span class="trial-days">14</span> días gratis. Cambie de plan cuando quiera.</p>
+        </div>
+        <div class="pricing" id="pricing"></div>
+      </div>
+    </section>
+
+    <section class="sec" id="preguntas" style="padding-top:40px">
+      <div class="wrap">
+        <div class="sec-head center reveal"><div class="eyebrow">Preguntas frecuentes</div><h2>Lo que suelen preguntar.</h2></div>
+        <div class="faq reveal">
+          <details><summary>¿Necesito WhatsApp Business API o sirve la app común?</summary><p>Se usa la API oficial de WhatsApp Business (Meta). Lo acompañamos en la conexión de cada número. Mientras tanto, puede usar el CRM en modo de prueba para capacitar al equipo.</p></details>
+          <details><summary>¿Los administradores pueden leer los chats de las vendedoras?</summary><p>Sí. Administradores y gerentes ven todas las conversaciones, pueden responder y reasignar. Cada respuesta de un supervisor queda marcada y registrada en la auditoría.</p></details>
+          <details><summary>¿Puedo importar mis ventas y clientes actuales?</summary><p>Sí, desde un archivo CSV exportado de Excel. Los clientes que no existen se crean solos y las ventas con la misma factura se agrupan.</p></details>
+          <details><summary>¿Qué pasa cuando termina la prueba gratis?</summary><p>Elige un plan y sigue trabajando sin perder nada. Si no continúa, su cuenta queda en pausa y sus datos se conservan.</p></details>
+          <details><summary>¿Mis datos están separados de otras empresas?</summary><p>Sí. Cada empresa tiene su propia base de datos, con copias de seguridad diarias independientes.</p></details>
+          <details><summary>¿Puedo usar los colores y el logo de mi empresa?</summary><p>Sí. Desde Configuración define nombre, logo y color principal, además de sus segmentos de clientes, fuentes de leads y formas de pago.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" style="padding-bottom:40px">
+      <div class="cta reveal">
+        <div class="eyebrow">East.dev CRM</div>
+        <h2 class="sec" style="padding:0;font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;line-height:1.02;margin:16px 0 18px;font-weight:600">Que ningún cliente<br>quede sin respuesta.</h2>
+        <p class="muted" style="max-width:520px;margin:0 auto 30px">Pruébelo con su equipo durante <span class="trial-days">14</span> días. Si no le sirve, no paga nada.</p>
+        <div class="hero-ctas"><a class="btn primary lg" href="/registro">Crear cuenta gratis</a><a class="btn lg" id="contact-link" href="mailto:hola@east.dev">Hablar con ventas</a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <a class="logo" href="/" aria-label="East.dev"><img src="/brand/east-wordmark-light.png" alt="East.dev"></a>
+      <nav><a href="#producto">Producto</a><a href="#precios">Precios</a><a href="/app">Iniciar sesión</a><a href="/registro">Registro</a></nav>
+      <span class="tagline">Conectando tecnologías</span>
+      <span>© <span id="year"></span> East.dev</span>
+    </div>
+  </footer>
+
+  <script>
+  (() => {
+    'use strict';
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('#year').textContent = new Date().getFullYear();
+
+    // Barra superior al hacer scroll
+    const nav = $('#nav');
+    const onScroll = () => nav.classList.toggle('scrolled', scrollY > 12);
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+    // Aparición al hacer scroll + contadores
+    const countTo = (el) => {
+      const n = Number(el.dataset.n); if (reduce) { el.textContent = n; return; }
+      const t0 = performance.now();
+      const step = (t) => { const p = Math.min(1, (t - t0) / 1100); el.textContent = Math.round(n * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    };
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in');
+      $$('[data-n]', e.target).forEach(countTo);
+      io.unobserve(e.target);
+    }), { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+    $$('.reveal').forEach((el) => io.observe(el));
+    setTimeout(() => $('#mock').classList.add('in'), 250);
+
+    // Luz que sigue al mouse en las tarjetas
+    $$('.tile').forEach((t) => t.addEventListener('pointermove', (e) => {
+      const r = t.getBoundingClientRect();
+      t.style.setProperty('--mx', `${e.clientX - r.left}px`); t.style.setProperty('--my', `${e.clientY - r.top}px`);
+    }));
+
+    // Contador de ventas en la tarjeta flotante
+    (() => {
+      const el = $('#fc-sales'), target = 48230, t0 = performance.now();
+      const fmt = (n) => 'US$ ' + Math.round(n).toLocaleString('es');
+      if (reduce) { el.textContent = fmt(target); return; }
+      const step = (t) => { const p = Math.min(1, (t - t0) / 1800); el.textContent = fmt(target * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+      setTimeout(() => requestAnimationFrame(step), 600);
+    })();
+
+    // Demostración animada del chat
+    const list = $('#m-list'), msgs = $('#m-msgs'), badge = $('#m-badge');
+    const chats = [
+      { av: 'CS', n: 'Clínica San Roque', p: '¿Me pasan precios de guantes?', w: '45 min', late: true },
+      { av: 'SS', n: 'Sanatorio del Sur', p: 'Necesito 20 cajas para mañana', w: '12 min' },
+      { av: 'FN', n: 'Farmacia Nueva', p: 'Gracias por la entrega', w: '' },
+      { av: 'HP', n: 'Hospital Privado Norte', p: 'Quiero repetir el pedido', w: '3 min' },
+      { av: 'DS', n: 'Distribuidora Salud+', p: '¿Hacen envíos al interior?', w: '' },
+    ];
+    list.innerHTML = chats.map((c) => `<div class="m-item"><div class="m-av">${c.av}</div><div style="min-width:0"><div class="n">${esc(c.n)}</div><div class="p">${esc(c.p)}</div></div>${c.w ? `<span class="m-pill ${c.late ? 'late' : ''}">${c.w}</span>` : ''}</div>`).join('');
+    const script = [
+      { d: 'in', t: 'Hola! Quería repetir el pedido del mes pasado 🙏', s: '10:42' },
+      { typing: true },
+      { d: 'out', t: 'Hola Ana, claro. ¿Le preparo lo mismo? 20 cajas de Paracetamol y 10 de Ibuprofeno.', s: 'Carla · 10:43' },
+      { d: 'in', t: 'Sí, y sumale 5 de alcohol en gel', s: '10:44' },
+      { typing: true },
+      { d: 'out', t: 'Listo, sale hoy por la tarde. Ya le envío la factura.', s: 'Carla · 10:45' },
+      { d: 'out', sup: true, t: 'Ana, le aplicamos 5% por cliente frecuente 👌', s: 'Laura (supervisión) · 10:46' },
+    ];
+    let i = 0, unread = 2;
+    const play = () => {
+      if (i >= script.length) {
+        setTimeout(() => { msgs.innerHTML = ''; i = 0; play(); }, 4000);
+        return;
+      }
+      const m = script[i++];
+      if (m.typing) {
+        const t = document.createElement('div'); t.className = 'typing'; t.innerHTML = '<i></i><i></i><i></i>';
+        msgs.append(t); setTimeout(() => { t.remove(); play(); }, 1100); return;
+      }
+      const el = document.createElement('div');
+      el.className = `m-msg ${m.d}${m.sup ? ' sup' : ''}`;
+      el.innerHTML = `${esc(m.t)}<small>${esc(m.s)}</small>`;
+      msgs.append(el);
+      while (msgs.children.length > 6) msgs.firstElementChild.remove();
+      if (m.d === 'in') {
+        badge.textContent = ++unread;
+        const first = list.firstElementChild; first.classList.remove('new'); void first.offsetWidth; first.classList.add('new');
+      }
+      setTimeout(play, m.d === 'in' ? 1300 : 1900);
+    };
+    if (reduce) script.filter((m) => !m.typing).forEach((m) => { const el = document.createElement('div'); el.className = `m-msg ${m.d}${m.sup ? ' sup' : ''}`; el.innerHTML = `${esc(m.t)}<small>${esc(m.s)}</small>`; msgs.append(el); });
+    else setTimeout(play, 900);
+
+    // Planes y precios desde el servidor
+    const check = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>';
+    fetch('/api/platform/plans').then((r) => r.json()).then((d) => {
+      $$('.trial-days, #trial-days').forEach((e) => (e.textContent = d.trial_days));
+      if (d.contact) $('#contact-link').href = `mailto:${d.contact}?subject=${encodeURIComponent('Consulta East.dev CRM')}`;
+      $('#pricing').innerHTML = Object.entries(d.plans).map(([key, p], idx) => `
+        <div class="plan ${p.featured ? 'featured' : ''} reveal ${idx ? 'd' + idx : ''}">
+          ${p.featured ? '<span class="tag">Más elegido</span>' : ''}
+          <h3>${esc(p.name)}</h3><p class="tl">${esc(p.tagline || '')}</p>
+          <div class="price">${p.price_usd == null ? '<b>A medida</b>' : `<b>US$ ${esc(p.price_usd)}</b><span>/ mes</span>`}</div>
+          <ul>${(p.features || []).map((f) => `<li>${check}<span>${esc(f)}</span></li>`).join('')}</ul>
+          ${p.price_usd == null
+            ? `<a class="btn" href="mailto:${esc(d.contact)}?subject=${encodeURIComponent('Plan Enterprise · East.dev CRM')}">Hablar con ventas</a>`
+            : `<a class="btn ${p.featured ? 'primary' : ''}" href="/registro?plan=${encodeURIComponent(key)}">Empezar ${esc(d.trial_days)} días gratis</a>`}
+        </div>`).join('');
+      $$('#pricing .reveal').forEach((el) => io.observe(el));
+    }).catch(() => { $('#pricing').innerHTML = '<p class="muted" style="text-align:center">No se pudieron cargar los planes.</p>'; });
+  })();
+  </script>
+</body>
+</html>

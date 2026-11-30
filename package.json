@@ -1,7 +1,7 @@
 {
-  "name": "crm-farmanext",
+  "name": "eastdev-crm",
   "version": "1.0.0",
-  "description": "CRM empresarial: ventas, clasificación de leads, compradores fijos y seguimientos post-compra automáticos.",
+  "description": "East.dev CRM: ventas, leads, compradores fijos, seguimientos y WhatsApp (API oficial o WhatsApp Web por QR).",
   "private": true,
   "type": "commonjs",
   "engines": {
@@ -10,8 +10,14 @@
   "scripts": {
     "start": "node --no-warnings server/index.js",
     "dev": "node --no-warnings --watch server/index.js",
+    "saas": "CRM_MODE=saas node --no-warnings server/index.js",
+    "demo": "CRM_MODE=saas CRM_DEMO=1 CRM_DATA_DIR=data/demo node --no-warnings server/index.js",
     "seed": "node --no-warnings server/seed.js",
     "backup": "node --no-warnings -e \"console.log(require('./server/index').backup())\"",
     "test": "node --no-warnings --test test/*.test.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "qrcode": "1.5.4"
   }
 }

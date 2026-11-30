@@ -4,7 +4,10 @@ ENV NODE_ENV=production \
     CRM_DB=/data/crm.db \
     CRM_BACKUP_DIR=/data/backups
 WORKDIR /app
-COPY package.json ./
+# git: la librería de WhatsApp Web descarga uno de sus módulos desde GitHub
+RUN apk add --no-cache git
+COPY package*.json ./
+RUN npm install --omit=dev --no-audit --no-fund
 COPY server ./server
 COPY public ./public
 RUN mkdir -p /data && chown -R node:node /data

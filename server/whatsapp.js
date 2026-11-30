@@ -8,8 +8,9 @@
  * - Un número sin token funciona en "modo simulado" (para probar el CRM sin Meta).
  */
 const crypto = require('node:crypto');
-const { db, getSettings, audit } = require('./db');
+const { db, getSettings, audit, onSchema } = require('./db');
 
+onSchema((db) => {
 db.exec(`
 CREATE TABLE IF NOT EXISTS wa_numbers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,9 +68,20 @@ CREATE TABLE IF NOT EXISTS wa_response_times (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `);
+// Columnas agregadas después (WhatsApp Web por QR). Se agregan solas a bases existentes.
+const addColumn = (table, col, def) => {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+};
+addColumn('wa_numbers', 'connection_type', "TEXT NOT NULL DEFAULT 'api'");
+addColumn('wa_numbers', 'web_status', "TEXT NOT NULL DEFAULT 'disconnected'");
+addColumn('wa_numbers', 'web_phone', 'TEXT');
+addColumn('wa_numbers', 'web_error', 'TEXT');
+addColumn('wa_conversations', 'contact_jid', 'TEXT');
+addColumn('wa_messages', 'from_phone', 'INTEGER NOT NULL DEFAULT 0');
 for (const [k, v] of Object.entries({ wa_verify_token: crypto.randomBytes(12).toString('hex'), wa_app_secret: '', wa_graph_version: 'v21.0', wa_sla_minutes: '30', wa_max_numbers: '10' })) {
   db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(k, v);
 }
+});
 
 const err = (status, message) => Object.assign(new Error(message), { status });
 const digits = (p) => String(p || '').replace(/\D/g, '');
@@ -91,17 +103,32 @@ function pickAssignee(numberId, client) {
   return users.map((id) => ({ id, n: load.get(id).n })).sort((a, b) => a.n - b.n)[0].id;
 }
 
-function getOrCreateConversation(numberId, phone, name) {
+function getOrCreateConversation(numberId, phone, name, jid) {
   const p = digits(phone);
   let conv = db.prepare('SELECT * FROM wa_conversations WHERE number_id = ? AND contact_phone = ?').get(numberId, p);
   if (conv) {
     if (name && !conv.contact_name) db.prepare('UPDATE wa_conversations SET contact_name = ? WHERE id = ?').run(name, conv.id);
+    if (jid && conv.contact_jid !== jid) db.prepare('UPDATE wa_conversations SET contact_jid = ? WHERE id = ?').run(jid, conv.id);
     return conv;
   }
   const client = findClientByPhone(p);
-  const id = Number(db.prepare('INSERT INTO wa_conversations (number_id, contact_phone, contact_name, client_id, assigned_user_id) VALUES (?, ?, ?, ?, ?)')
-    .run(numberId, p, name || client?.name || null, client?.id ?? null, pickAssignee(numberId, client)).lastInsertRowid);
+  const id = Number(db.prepare('INSERT INTO wa_conversations (number_id, contact_phone, contact_name, client_id, assigned_user_id, contact_jid) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(numberId, p, name || client?.name || null, client?.id ?? null, pickAssignee(numberId, client), jid || null).lastInsertRowid);
   return db.prepare('SELECT * FROM wa_conversations WHERE id = ?').get(id);
+}
+
+/** Mensaje que la vendedora envió desde su celular (WhatsApp Web vinculado): se muestra en el CRM y cuenta como respuesta. */
+function recordOutboundEcho(conv, body, waMessageId) {
+  if (waMessageId && db.prepare('SELECT 1 FROM wa_messages WHERE wa_message_id = ?').get(waMessageId)) return; // enviado desde el CRM
+  db.prepare("INSERT INTO wa_messages (conversation_id, direction, body, wa_message_id, status, user_id, from_phone) VALUES (?, 'out', ?, ?, 'enviado', NULL, 1)")
+    .run(conv.id, body, waMessageId ?? null);
+  const fresh = db.prepare('SELECT * FROM wa_conversations WHERE id = ?').get(conv.id);
+  if (fresh.awaiting_reply && fresh.waiting_since) {
+    const secs = Math.max(0, Math.round((Date.now() - new Date(fresh.waiting_since + 'Z').getTime()) / 1000));
+    db.prepare('INSERT INTO wa_response_times (conversation_id, user_id, seconds) VALUES (?, ?, ?)').run(conv.id, fresh.assigned_user_id ?? null, secs);
+  }
+  db.prepare(`UPDATE wa_conversations SET awaiting_reply = 0, waiting_since = NULL, unread = 0, last_message_at = datetime('now'), last_message_preview = ? WHERE id = ?`)
+    .run(body.slice(0, 140), conv.id);
 }
 
 function recordInbound(conv, body, waMessageId) {
@@ -196,7 +223,16 @@ async function sendInConversation(convId, body, user) {
   let waId = null;
   let error = null;
   let stored = text;
-  if (number.access_token && number.phone_number_id) {
+  if (number.connection_type === 'web') {
+    // WhatsApp Web: sale por el celular vinculado (sin regla de 24 h ni plantillas).
+    try {
+      waId = await require('./wa_web').send(number.id, conv.contact_jid || conv.contact_phone, text);
+      status = 'enviado';
+    } catch (e) {
+      status = 'fallido';
+      error = e.message;
+    }
+  } else if (number.access_token && number.phone_number_id) {
     try {
       if (windowOpen) {
         waId = await graphSend(number, { to: conv.contact_phone, type: 'text', text: { body: text, preview_url: true } });
@@ -232,19 +268,37 @@ async function sendInConversation(convId, body, user) {
   return { id: msgId, status, error };
 }
 
+/** Un número está conectado a Meta cuando tiene Phone Number ID y token: solo así los mensajes salen de verdad. */
+const isConnected = (n) => !!(n && n.active && (n.connection_type === 'web' ? n.web_status === 'connected' : n.access_token && n.phone_number_id));
+
+/** Qué número usaría un cliente: el de su conversación más reciente, el de su vendedora o el primero activo. */
+function resolveClientTarget(client) {
+  const p = digits(client.phone);
+  const conv = db.prepare(`SELECT c.* FROM wa_conversations c JOIN wa_numbers n ON n.id = c.number_id AND n.active = 1
+    WHERE c.contact_phone = ? ORDER BY c.last_message_at DESC LIMIT 1`).get(p);
+  const number = conv
+    ? db.prepare('SELECT * FROM wa_numbers WHERE id = ?').get(conv.number_id)
+    : (client.owner_id && db.prepare(`SELECT n.* FROM wa_numbers n JOIN wa_number_users nu ON nu.number_id = n.id
+        WHERE nu.user_id = ? AND n.active = 1 LIMIT 1`).get(client.owner_id))
+      || db.prepare('SELECT * FROM wa_numbers WHERE active = 1 ORDER BY id LIMIT 1').get();
+  return { conv, number, phone: p };
+}
+
+/** ¿Un mensaje a este cliente saldría de verdad por WhatsApp Business? */
+function clientWhatsAppConnected(clientId) {
+  const client = db.prepare('SELECT * FROM clients WHERE id = ?').get(clientId);
+  if (!client?.phone) return false;
+  return isConnected(resolveClientTarget(client).number);
+}
+
 /** Usado por los seguimientos post-compra: envía por el número de la vendedora del cliente. */
 async function sendToClient(clientId, body, user) {
   const client = db.prepare('SELECT * FROM clients WHERE id = ?').get(clientId);
   if (!client?.phone) throw err(400, 'El cliente no tiene teléfono cargado');
-  const p = digits(client.phone);
-  let conv = db.prepare(`SELECT c.* FROM wa_conversations c JOIN wa_numbers n ON n.id = c.number_id AND n.active = 1
-    WHERE c.contact_phone = ? ORDER BY c.last_message_at DESC LIMIT 1`).get(p);
+  let { conv, number, phone } = resolveClientTarget(client);
   if (!conv) {
-    const number = (client.owner_id && db.prepare(`SELECT n.* FROM wa_numbers n JOIN wa_number_users nu ON nu.number_id = n.id
-        WHERE nu.user_id = ? AND n.active = 1 LIMIT 1`).get(client.owner_id))
-      || db.prepare('SELECT * FROM wa_numbers WHERE active = 1 ORDER BY id LIMIT 1').get();
-    if (!number) return null; // sin números conectados
-    conv = getOrCreateConversation(number.id, p, client.name);
+    if (!number) return null; // sin números
+    conv = getOrCreateConversation(number.id, phone, client.name);
     db.prepare('UPDATE wa_conversations SET client_id = ?, assigned_user_id = COALESCE(assigned_user_id, ?) WHERE id = ?').run(client.id, client.owner_id, conv.id);
   }
   return sendInConversation(conv.id, body, user);
@@ -254,4 +308,4 @@ function hasActiveNumbers() {
   return db.prepare('SELECT COUNT(*) n FROM wa_numbers WHERE active = 1').get().n > 0;
 }
 
-module.exports = { handleWebhook, verifySignature, sendInConversation, sendToClient, getOrCreateConversation, recordInbound, hasActiveNumbers, isSupervisor, digits };
+module.exports = { handleWebhook, verifySignature, sendInConversation, sendToClient, getOrCreateConversation, recordInbound, recordOutboundEcho, hasActiveNumbers, isSupervisor, digits, isConnected, clientWhatsAppConnected };

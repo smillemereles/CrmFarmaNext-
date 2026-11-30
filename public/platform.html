@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consola · East.dev</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050507">
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    body { font-size: 14px; }
+    .top { display: flex; align-items: center; gap: 16px; height: 64px; border-bottom: 1px solid var(--border); padding: 0 28px; position: sticky; top: 0; background: rgba(5, 5, 7, .8); backdrop-filter: blur(16px); z-index: 5; }
+    .top .tagc { font: 500 11px "Geist Mono", monospace; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); border: 1px solid rgba(143, 176, 204, .35); border-radius: 99px; padding: 2px 9px; }
+    .page { padding: 32px 28px 60px; max-width: 1400px; margin: 0 auto; }
+    h1 { font-size: 28px; letter-spacing: -.04em; margin: 0 0 4px; font-weight: 600; }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 24px 0; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; animation: up .5s var(--ease) both; }
+    .kpi span { color: var(--muted); font-size: 12.5px; } .kpi b { display: block; font-size: 28px; letter-spacing: -.04em; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    @keyframes up { from { opacity: 0; transform: translateY(8px); } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .bar { display: flex; gap: 10px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .bar input, .bar select { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 9px; padding: 8px 11px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font: 500 11px "Geist Mono", monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+    tbody tr { cursor: pointer; transition: background .12s; } tbody tr:hover { background: var(--surface-2); }
+    .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 9px; border-radius: 6px; font-weight: 500; }
+    .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .st.trial { color: var(--info); background: rgba(90, 162, 255, .1); } .st.active { color: var(--ok); background: rgba(62, 207, 142, .1); }
+    .st.suspended, .st.blocked { color: var(--danger); background: rgba(255, 95, 95, .1); } .st.cancelled { color: var(--muted); background: var(--surface-3); }
+    .sub { color: var(--muted); font-size: 12.5px; }
+    .drawer { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); display: flex; justify-content: flex-end; z-index: 20; animation: fadeUp .2s; }
+    .drawer > div { width: min(520px, 100%); height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border-2); padding: 28px; display: grid; gap: 16px; align-content: start; animation: slide .35s var(--ease); }
+    @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stats div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; } .stats b { display: block; font-size: 20px; letter-spacing: -.03em; }
+    .login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+    .login form { width: 100%; max-width: 360px; display: grid; gap: 14px; }
+    .quick { display: flex; gap: 6px; flex-wrap: wrap; }
+    .danger-zone { margin-top: 8px; padding: 16px; border: 1px solid rgba(255, 95, 95, .25); border-radius: 12px; background: rgba(255, 95, 95, .04); }
+    .toast { position: fixed; bottom: 22px; right: 22px; background: var(--surface-3); border: 1px solid var(--border-2); padding: 11px 15px; border-radius: 10px; z-index: 40; animation: fadeUp .25s; }
+    @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+  (() => {
+    'use strict';
+    const $ = (s, r = document) => r.querySelector(s);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const usd = (n) => 'US$ ' + Math.round(n || 0).toLocaleString('es');
+    const d = (s) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '—');
+    const plus = (days, from) => { const x = from ? new Date(from + 'T12:00:00') : new Date(); if (x < new Date()) x.setTime(Date.now()); x.setDate(x.getDate() + days); return x.toISOString().slice(0, 10); };
+    const STATUS = { trial: 'Prueba', active: 'Activa', suspended: 'Suspendida', cancelled: 'Baja' };
+    let PLANS = {}, TENANTS = [];
+
+    async function api(path, opts = {}) {
+      const r = await fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 401 && path !== '/api/platform/login') { login(); throw new Error('Sesión vencida'); }
+      if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+      return data;
+    }
+    const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 3200); };
+
+    function login() {
+      $('#app').innerHTML = `<div class="login"><form id="lf">
+        <a class="logo" href="/" aria-label="East.dev"><img src="/brand/east-wordmark-light.png" alt="East.dev"></a>
+        <h1>Consola</h1><p class="muted" style="margin:-8px 0 4px">Acceso interno del equipo East.dev.</p>
+        <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="username"></label>
+        <label class="field"><span>Contraseña</span><input name="password" type="password" required autocomplete="current-password"></label>
+        <div class="err" id="err"></div><button class="btn primary lg">Entrar</button></form></div>`;
+      $('#lf').onsubmit = async (e) => {
+        e.preventDefault();
+        try { await api('/api/platform/login', { body: Object.fromEntries(new FormData(e.target)) }); main(); }
+        catch (err) { $('#err').textContent = err.message; }
+      };
+    }
+
+    async function main() {
+      const [plans, ov, tenants] = await Promise.all([api('/api/platform/plans'), api('/api/platform/overview'), api('/api/platform/tenants')]);
+      PLANS = plans.plans; TENANTS = tenants;
+      $('#app').innerHTML = `
+        <header class="top"><a class="logo" href="/" aria-label="East.dev"><img src="/brand/east-wordmark-light.png" alt="East.dev"></a><span class="tagc">Consola</span>
+          <div style="margin-left:auto;display:flex;gap:8px"><a class="btn ghost" href="/" target="_blank" rel="noopener">Ver sitio</a><button class="btn" id="out">Salir</button></div></header>
+        <div class="page">
+          <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1>Empresas clientes</h1><div class="muted">Altas, planes, pruebas y pagos de la plataforma.</div></div>
+            <button class="btn primary" id="new" style="margin-left:auto">Nueva empresa</button></div>
+          <div class="kpis">
+            <div class="kpi"><span>Ingreso mensual (MRR)</span><b>${usd(ov.mrr_usd)}</b></div>
+            <div class="kpi" style="animation-delay:.04s"><span>Empresas activas</span><b>${ov.active}</b></div>
+            <div class="kpi" style="animation-delay:.08s"><span>En prueba</span><b>${ov.trial}</b></div>
+            <div class="kpi" style="animation-delay:.12s"><span>Prueba vence en 7 días</span><b style="color:${ov.expiring ? 'var(--warn)' : 'inherit'}">${ov.expiring}</b></div>
+            <div class="kpi" style="animation-delay:.16s"><span>Bloqueadas</span><b style="color:${ov.blocked ? 'var(--danger)' : 'inherit'}">${ov.blocked}</b></div>
+          </div>
+          <div class="card">
+            <div class="bar"><input id="q" type="search" placeholder="Buscar empresa, contacto o email…" style="flex:1;min-width:220px">
+              <select id="fs"><option value="">Todos los estados</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+            <div style="overflow-x:auto"><table><thead><tr><th>Empresa</th><th>Plan</th><th>Estado</th><th>Vence</th><th class="hide-sm">Uso (30 días)</th><th class="hide-sm">Última actividad</th></tr></thead><tbody id="rows"></tbody></table></div>
+          </div>
+        </div>`;
+      $('#out').onclick = async () => { await api('/api/platform/logout', { body: {} }); login(); };
+      $('#new').onclick = () => newTenant();
+      $('#q').oninput = render; $('#fs').onchange = render;
+      $('#rows').onclick = (e) => { const tr = e.target.closest('tr[data-slug]'); if (tr) edit(TENANTS.find((t) => t.slug === tr.dataset.slug)); };
+      render();
+    }
+
+    function render() {
+      const q = ($('#q').value || '').toLowerCase(), fs = $('#fs').value;
+      const rows = TENANTS.filter((t) => (!fs || t.status === fs) && (!q || [t.company, t.slug, t.contact_name, t.contact_email].some((v) => String(v || '').toLowerCase().includes(q))));
+      $('#rows').innerHTML = rows.map((t) => {
+        const blocked = !t.access.ok;
+        const due = t.status === 'trial' ? t.trial_ends_at : t.paid_until;
+        const s = t.stats || {};
+        return `<tr data-slug="${esc(t.slug)}">
+          <td><b style="font-weight:500">${esc(t.company)}</b><div class="sub">${esc(t.contact_name || '')} · ${esc(t.contact_email || '')}</div></td>
+          <td>${esc(PLANS[t.plan]?.name || t.plan)}<div class="sub">${PLANS[t.plan]?.price_usd != null ? usd(PLANS[t.plan].price_usd) + '/mes' : 'A medida'}</div></td>
+          <td><span class="st ${blocked ? 'blocked' : t.status}">${blocked && t.status !== 'suspended' && t.status !== 'cancelled' ? 'Vencida' : STATUS[t.status]}</span></td>
+          <td>${d(due)}${t.days_left != null && !blocked ? `<div class="sub">${t.days_left} días</div>` : ''}</td>
+          <td class="hide-sm">${s.error ? '<span class="sub">—</span>' : `${s.users} usuarios · ${s.sales_30d?.n ?? 0} ventas<div class="sub">${s.messages_30d} mensajes · ${s.wa_numbers} números</div>`}</td>
+          <td class="hide-sm sub">${s.last_activity ? d(s.last_activity) : 'Sin actividad'}</td></tr>`;
+      }).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;padding:40px">Todavía no hay empresas. Comparta el link de registro o cree una.</td></tr>';
+    }
+
+    function drawer(html, onMount) {
+      const el = document.createElement('div'); el.className = 'drawer'; el.innerHTML = `<div>${html}</div>`;
+      const close = () => el.remove();
+      el.addEventListener('mousedown', (e) => { if (e.target === el) close(); });
+      document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
+      document.body.append(el); onMount(el, close);
+    }
+
+    function edit(t) {
+      const s = t.stats || {};
+      drawer(`
+        <div style="display:flex;align-items:center;gap:10px"><h1 style="font-size:22px;margin:0">${esc(t.company)}</h1><button class="btn ghost" data-x style="margin-left:auto">Cerrar</button></div>
+        <div class="sub">${esc(t.slug)} · alta ${d(t.created_at)} · ${esc(t.contact_email || '')} ${t.contact_phone ? '· ' + esc(t.contact_phone) : ''}</div>
+        ${!t.access.ok ? `<div style="color:var(--danger);font-size:13.5px">${esc(t.access.message)}</div>` : ''}
+        <div class="stats"><div><span class="sub">Usuarios</span><b>${s.users ?? '—'}</b></div><div><span class="sub">Clientes</span><b>${s.clients ?? '—'}</b></div><div><span class="sub">Ventas 30 d</span><b>${s.sales_30d?.n ?? '—'}</b></div></div>
+        <div class="quick">
+          <button class="btn" data-q="activate">Activar 30 días pagos</button>
+          <button class="btn" data-q="trial">Extender prueba 14 días</button>
+          ${t.status !== 'suspended' ? '<button class="btn" data-q="suspend" style="color:var(--danger)">Suspender</button>' : ''}
+        </div>
+        <form id="ef" style="display:grid;gap:14px">
+          <div class="grid2">
+            <label class="field"><span>Plan</span><select name="plan">${Object.entries(PLANS).map(([k, p]) => `<option value="${k}" ${k === t.plan ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+            <label class="field"><span>Estado</span><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+            <label class="field"><span>Fin de la prueba</span><input name="trial_ends_at" type="date" value="${esc(t.trial_ends_at || '')}"></label>
+            <label class="field"><span>Pagado hasta</span><input name="paid_until" type="date" value="${esc(t.paid_until || '')}"></label>
+          </div>
+          <label class="field"><span>Notas internas</span><textarea name="notes" rows="4">${esc(t.notes || '')}</textarea></label>
+          <div class="err" id="eerr"></div>
+          <button class="btn primary">Guardar cambios</button>
+        </form>
+        <div class="danger-zone">
+          <b>Eliminar empresa</b>
+          <p class="sub" style="margin:4px 0 10px">Quita la empresa de la plataforma y cierra el acceso de todos sus usuarios. Su base de datos se guarda en <span class="mono">data/archivo/</span> por si hay que recuperarla.</p>
+          <label class="field"><span>Escriba <b class="mono">${esc(t.slug)}</b> para confirmar</span><input id="del-confirm" autocomplete="off"></label>
+          <button class="btn" id="del-btn" style="color:var(--danger);margin-top:10px" disabled>Eliminar ${esc(t.company)}</button>
+        </div>`, (el, close) => {
+        const dc = el.querySelector('#del-confirm'), db = el.querySelector('#del-btn');
+        dc.oninput = () => { db.disabled = dc.value.trim() !== t.slug; };
+        db.onclick = async () => {
+          try { const r = await api(`/api/platform/tenants/${t.slug}`, { method: 'DELETE', body: { confirm: dc.value.trim() } }); close(); toast(`Empresa eliminada (archivada en ${r.archived})`); main(); }
+          catch (e) { el.querySelector('#eerr').textContent = e.message; }
+        };
+        el.querySelector('[data-x]').onclick = close;
+        const save = async (body) => {
+          try { await api(`/api/platform/tenants/${t.slug}`, { method: 'PATCH', body }); close(); toast('Empresa actualizada'); main(); }
+          catch (e) { el.querySelector('#eerr').textContent = e.message; }
+        };
+        el.querySelector('#ef').onsubmit = (e) => { e.preventDefault(); save(Object.fromEntries(new FormData(e.target))); };
+        el.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => {
+          const q = b.dataset.q;
+          if (q === 'activate') save({ status: 'active', paid_until: plus(30, t.paid_until) });
+          if (q === 'trial') save({ status: 'trial', trial_ends_at: plus(14, t.trial_ends_at) });
+          if (q === 'suspend' && confirm(`¿Suspender ${t.company}? Sus usuarios no podrán entrar hasta reactivarla.`)) save({ status: 'suspended' });
+        }));
+      });
+    }
+
+    function newTenant() {
+      drawer(`
+        <div style="display:flex;align-items:center"><h1 style="font-size:22px;margin:0">Nueva empresa</h1><button class="btn ghost" data-x style="margin-left:auto">Cerrar</button></div>
+        <p class="muted" style="margin:0">Crea la empresa y su primer administrador. Comparta las credenciales con el cliente por un canal seguro.</p>
+        <form id="nf" style="display:grid;gap:14px">
+          <label class="field"><span>Empresa</span><input name="company" required></label>
+          <div class="grid2"><label class="field"><span>Nombre del administrador</span><input name="name" required></label><label class="field"><span>Teléfono</span><input name="phone"></label></div>
+          <label class="field"><span>Email del administrador</span><input name="email" type="email" required></label>
+          <label class="field"><span>Contraseña inicial (mín. 10)</span><input name="password" type="password" minlength="10" required autocomplete="new-password"></label>
+          <div class="grid2">
+            <label class="field"><span>Plan</span><select name="plan">${Object.entries(PLANS).map(([k, p]) => `<option value="${k}" ${p.featured ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+            <label class="field"><span>Estado inicial</span><select name="status"><option value="trial">Prueba</option><option value="active">Activa</option></select></label>
+          </div>
+          <div class="err" id="nerr"></div><button class="btn primary">Crear empresa</button>
+        </form>`, (el, close) => {
+        el.querySelector('[data-x]').onclick = close;
+        el.querySelector('#nf').onsubmit = async (e) => {
+          e.preventDefault();
+          try { await api('/api/platform/tenants', { body: Object.fromEntries(new FormData(e.target)) }); close(); toast('Empresa creada'); main(); }
+          catch (err) { el.querySelector('#nerr').textContent = err.message; }
+        };
+      });
+    }
+
+    api('/api/platform/me').then(main).catch(() => login());
+  })();
+  </script>
+</body>
+</html>

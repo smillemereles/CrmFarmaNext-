@@ -36,8 +36,8 @@ before(async () => {
   console.log = log;
   await new Promise((r) => server.listen(0, r));
   base = `http://127.0.0.1:${server.address().port}`;
-  await login('admin', 'admin@crm.local', 'admin1234');
-  await login('carla', 'carla@crm.local', 'vendedor1234');
+  await login('admin', 'admin@demo.local', 'admin1234');
+  await login('carla', 'carla@demo.local', 'vendedor1234');
 });
 after(() => server.close());
 
@@ -67,7 +67,7 @@ test('crear lead, convertirlo y registrar venta', async () => {
   assert.equal(sale.status, 200);
   const detail = await call('carla', 'GET', `/api/sales/${sale.data.id}`);
   assert.equal(detail.data.total, 300);
-  assert.equal(detail.data.seller_id, db.prepare("SELECT id FROM users WHERE email='carla@crm.local'").get().id);
+  assert.equal(detail.data.seller_id, db.prepare("SELECT id FROM users WHERE email='carla@demo.local'").get().id);
 });
 
 test('seguimiento a los 30 días y se omite si el cliente vuelve a comprar', async () => {
@@ -80,6 +80,32 @@ test('seguimiento a los 30 días y se omite si el cliente vuelve a comprar', asy
   assert.equal(after.length, 0);
 });
 
+test('sin WhatsApp conectado ni email real, el seguimiento se prepara "a mano" y no cuenta como enviado hasta confirmarlo', async () => {
+  const { data: c } = await call('admin', 'POST', '/api/clients', { name: 'Cliente Manual', email: 'manual@test.com', phone: '+595 981 777 888' });
+  await call('admin', 'POST', '/api/sales', { client_id: c.id, date: svc.addDays(svc.today(), -32), items: [{ product: 'Z', quantity: 1, unit_price: 10 }] });
+  const f = (await call('admin', 'GET', '/api/followups')).data.find((x) => x.client_id === c.id);
+  // Los números de la demo no tienen token: el envío por WhatsApp no puede salir solo
+  const r = await call('admin', 'POST', `/api/followups/${f.id}/send`, { channel: 'whatsapp' });
+  assert.equal(r.data.status, 'manual');
+  assert.match(r.data.manual_link, /^https:\/\/wa\.me\/595981777888\?text=/);
+  assert.ok((await call('admin', 'GET', '/api/followups')).data.some((x) => x.id === f.id), 'sigue pendiente');
+  // Otra vendedora no puede confirmarlo
+  assert.equal((await call('carla', 'POST', `/api/messages/${r.data.id}/confirm`, {})).status, 403);
+  assert.equal((await call('admin', 'POST', `/api/messages/${r.data.id}/confirm`, {})).status, 200);
+  const sent = (await call('admin', 'GET', '/api/followups?status=enviado')).data.find((x) => x.id === f.id);
+  assert.equal(sent.channel, 'whatsapp (a mano)');
+  assert.equal((await call('admin', 'POST', `/api/messages/${r.data.id}/confirm`, {})).status, 400);
+  // Email en modo simulado: mailto listo, no se marca como enviado
+  const m = await call('admin', 'POST', `/api/clients/${c.id}/message`, { channel: 'email', subject: 'Hola {cliente}', body: 'Prueba' });
+  assert.equal(m.data.status, 'manual');
+  assert.match(m.data.manual_link, /^mailto:manual@test\.com\?subject=Hola%20Cliente&body=Prueba$/);
+  // Con número conectado (Phone Number ID + token) ya no es manual: intenta el envío real
+  db.prepare("UPDATE wa_numbers SET phone_number_id = 'PN-' || id, access_token = 'tok'").run();
+  const { clientWhatsAppConnected } = require('../server/whatsapp');
+  assert.equal(clientWhatsAppConnected(c.id), true);
+  db.prepare("UPDATE wa_numbers SET phone_number_id = NULL, access_token = NULL").run();
+});
+
 test('comprador fijo automático con 3 compras recientes', async () => {
   const { data: c } = await call('admin', 'POST', '/api/clients', { name: 'Cliente Fiel' });
   for (const d of [-60, -30, -5]) await call('admin', 'POST', '/api/sales', { client_id: c.id, date: svc.addDays(svc.today(), d), items: [{ product: 'Y', quantity: 1, unit_price: 50 }] });
@@ -89,7 +115,7 @@ test('comprador fijo automático con 3 compras recientes', async () => {
 });
 
 test('vendedora solo ve sus chats; supervisor ve todo y su respuesta queda marcada', async () => {
-  const carlaId = db.prepare("SELECT id FROM users WHERE email='carla@crm.local'").get().id;
+  const carlaId = db.prepare("SELECT id FROM users WHERE email='carla@demo.local'").get().id;
   const mine = (await call('carla', 'GET', '/api/wa/conversations')).data;
   assert.ok(mine.length > 0 && mine.every((c) => c.assigned_user_id === carlaId || c.assigned_user_id == null));
   const all = (await call('admin', 'GET', '/api/wa/conversations')).data;
@@ -132,6 +158,12 @@ test('la configuración no expone secretos y la marca es editable', async () => 
   assert.equal(r.data.company_name, 'Otra Empresa');
   assert.equal((await call(null, 'GET', '/api/branding')).data.brand_color, '#1d4ed8');
   assert.equal((await call('carla', 'PUT', '/api/settings', { company_name: 'X' })).status, 403);
+  // Logo subido: PNG en data URL aceptado; SVG u otros formatos rechazados
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  assert.equal((await call('admin', 'PUT', '/api/settings', { logo_url: png })).status, 200);
+  assert.equal((await call(null, 'GET', '/api/branding')).data.logo_url, png);
+  assert.equal((await call('admin', 'PUT', '/api/settings', { logo_url: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' })).status, 400);
+  assert.equal((await call('admin', 'PUT', '/api/settings', { logo_url: 'javascript:alert(1)' })).status, 400);
 });
 
 test('importación de ventas por CSV agrupa por factura y crea clientes', async () => {

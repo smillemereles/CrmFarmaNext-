@@ -19,6 +19,9 @@ function convSelect(where, params, limit = 500) {
   const sla = slaMinutes();
   return db.prepare(`
     SELECT c.*, n.label AS number_label, n.phone_display AS number_phone, u.name AS assigned_name,
+      CASE WHEN n.connection_type = 'web' THEN n.web_status = 'connected'
+        ELSE (n.access_token IS NOT NULL AND n.access_token != '' AND n.phone_number_id IS NOT NULL AND n.phone_number_id != '') END AS number_connected,
+      n.connection_type AS number_type,
       cl.name AS client_name, cl.company AS client_company,
       CASE WHEN c.awaiting_reply = 1 AND c.waiting_since <= datetime('now', '-${sla} minutes') THEN 1 ELSE 0 END AS is_late,
       CAST((julianday('now') - julianday(c.waiting_since)) * 1440 AS INTEGER) AS waiting_minutes
@@ -43,12 +46,13 @@ function register(api) {
   // ----- Números conectados -----
   api.get('/api/wa/numbers', ({ user }) => {
     const rows = db.prepare(`SELECT n.id, n.label, n.phone_display, n.phone_number_id, n.template_name, n.template_lang, n.active,
+        n.connection_type, n.web_status, n.web_phone, n.web_error,
         (n.access_token IS NOT NULL AND n.access_token != '') AS connected,
         (SELECT group_concat(user_id) FROM wa_number_users WHERE number_id = n.id) AS user_ids,
         (SELECT COUNT(*) FROM wa_conversations WHERE number_id = n.id AND status = 'abierta') AS open_chats
       FROM wa_numbers n ORDER BY n.id`).all();
     return rows.map((r) => ({
-      ...r, connected: !!r.connected,
+      ...r, connected: r.connection_type === 'web' ? r.web_status === 'connected' : !!r.connected,
       user_ids: r.user_ids ? String(r.user_ids).split(',').map(Number) : [],
       phone_number_id: wa.isSupervisor(user) ? r.phone_number_id : undefined,
     }));
@@ -64,6 +68,7 @@ function register(api) {
       template_name: body.template_name !== undefined ? str(body.template_name, 120) : existing?.template_name ?? null,
       template_lang: str(body.template_lang, 10) ?? existing?.template_lang ?? 'es',
       active: body.active !== undefined ? (body.active ? 1 : 0) : existing?.active ?? 1,
+      connection_type: ['api', 'web'].includes(body.connection_type) ? body.connection_type : existing?.connection_type ?? 'web',
     };
     if (!n.label || !n.phone_display) throw new HttpError(400, 'Nombre y número son obligatorios');
     if (body.clear_token) n.access_token = null;
@@ -87,8 +92,8 @@ function register(api) {
     if (n.active) checkLimit();
     try {
       const id = tx(() => {
-        const id = Number(db.prepare(`INSERT INTO wa_numbers (label, phone_display, phone_number_id, access_token, template_name, template_lang, active)
-          VALUES (@label, @phone_display, @phone_number_id, @access_token, @template_name, @template_lang, @active)`).run(n).lastInsertRowid);
+        const id = Number(db.prepare(`INSERT INTO wa_numbers (label, phone_display, phone_number_id, access_token, template_name, template_lang, active, connection_type)
+          VALUES (@label, @phone_display, @phone_number_id, @access_token, @template_name, @template_lang, @active, @connection_type)`).run(n).lastInsertRowid);
         setUsers(id, body.user_ids);
         return id;
       });
@@ -108,17 +113,43 @@ function register(api) {
     if (n.active && !existing.active) checkLimit(existing.id);
     tx(() => {
       db.prepare(`UPDATE wa_numbers SET label=@label, phone_display=@phone_display, phone_number_id=@phone_number_id, access_token=@access_token,
-        template_name=@template_name, template_lang=@template_lang, active=@active WHERE id=@id`).run({ ...n, id: existing.id });
+        template_name=@template_name, template_lang=@template_lang, active=@active, connection_type=@connection_type WHERE id=@id`).run({ ...n, id: existing.id });
       setUsers(existing.id, body.user_ids);
     });
+    // Si deja de ser WhatsApp Web o se desactiva, se detiene su sesión.
+    if (existing.connection_type === 'web' && (n.connection_type !== 'web' || !n.active)) require('./wa_web').stop(existing.id);
     audit(user.id, 'editar', 'wa_number', existing.id);
     return { ok: true };
   });
 
-  api.get('/api/wa/config', ({ user }) => {
+  // ----- WhatsApp Web: conectar escaneando el QR (admin o vendedora asignada al número) -----
+  function webNumber(user, id) {
+    const n = db.prepare('SELECT * FROM wa_numbers WHERE id = ?').get(Number(id));
+    if (!n) throw new HttpError(404, 'Número no encontrado');
+    if (n.connection_type !== 'web') throw new HttpError(400, 'Este número usa la API oficial de Meta, no WhatsApp Web');
+    if (!n.active) throw new HttpError(400, 'El número está desactivado');
+    if (user.role !== 'admin' && !db.prepare('SELECT 1 FROM wa_number_users WHERE number_id = ? AND user_id = ?').get(n.id, user.id)) {
+      throw new HttpError(403, 'Solo un administrador o la persona asignada a este número puede conectarlo');
+    }
+    return n;
+  }
+  api.post('/api/wa/numbers/:id/web/connect', async ({ user, params }) => {
+    const n = webNumber(user, params.id);
+    const r = await require('./wa_web').start(n.id);
+    audit(user.id, 'conectar_whatsapp_web', 'wa_number', n.id);
+    return r;
+  });
+  api.get('/api/wa/numbers/:id/web/status', ({ user, params }) => require('./wa_web').status(webNumber(user, params.id).id));
+  api.post('/api/wa/numbers/:id/web/logout', async ({ user, params }) => {
+    const n = webNumber(user, params.id);
+    audit(user.id, 'desconectar_whatsapp_web', 'wa_number', n.id);
+    return require('./wa_web').logout(n.id);
+  });
+
+  api.get('/api/wa/config', ({ user, tenant }) => {
     if (user.role !== 'admin') throw new HttpError(403, 'Solo administradores');
     const st = getSettings();
-    return { verify_token: st.wa_verify_token, app_secret_set: !!st.wa_app_secret, graph_version: st.wa_graph_version, sla_minutes: st.wa_sla_minutes, max_numbers: st.wa_max_numbers };
+    return { webhook_path: tenant ? `/webhooks/whatsapp/${tenant.slug}` : '/webhooks/whatsapp', verify_token: st.wa_verify_token, app_secret_set: !!st.wa_app_secret, graph_version: st.wa_graph_version, sla_minutes: st.wa_sla_minutes, max_numbers: st.wa_max_numbers };
   });
   api.put('/api/wa/config', ({ user, body }) => {
     if (user.role !== 'admin') throw new HttpError(403, 'Solo administradores');

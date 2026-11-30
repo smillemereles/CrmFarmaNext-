@@ -1,6 +1,8 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "crm", "runtimeExecutable": "npm", "runtimeArgs": ["start"], "port": 3000 }
+    { "name": "east-saas", "runtimeExecutable": "npm", "runtimeArgs": ["run", "saas"], "port": 3000 },
+    { "name": "east-demo", "runtimeExecutable": "npm", "runtimeArgs": ["run", "demo"], "port": 3000 },
+    { "name": "east-verify", "runtimeExecutable": "env", "runtimeArgs": ["CRM_MODE=saas", "PORT=3100", "CRM_BACKUP=0", "CRM_DATA_DIR=/private/tmp/claude-501/-Users-smilleespinolamereles--claude-spares-spare-CnR3VI/bd186b13-2184-49a7-a225-e5359c689cb5/scratchpad/verif", "node", "--no-warnings", "server/index.js"], "port": 3100 }
   ]
 }

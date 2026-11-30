@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crear cuenta · East.dev CRM</title>
+  <meta name="theme-color" content="#050507">
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .reg { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+    .reg-side { position: relative; overflow: hidden; padding: 40px 48px; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid var(--border); background: radial-gradient(800px 500px at 0% 100%, rgba(143, 176, 204, .18), transparent 60%), var(--surface); }
+    .reg-side::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(ellipse at 20% 70%, #000 15%, transparent 65%); }
+    .reg-side > * { position: relative; }
+    .reg-side h1 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.05; letter-spacing: -.045em; font-weight: 600; margin: 14px 0 18px; max-width: 460px; }
+    .reg-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; color: #c9c9d1; }
+    .reg-list li { display: flex; gap: 12px; align-items: flex-start; }
+    .reg-list svg { color: var(--accent); margin-top: 4px; flex-shrink: 0; }
+    .reg-main { display: grid; place-items: center; padding: 40px 20px; }
+    form { width: 100%; max-width: 440px; display: grid; gap: 16px; }
+    form h2 { font-size: 26px; letter-spacing: -.035em; margin: 0; font-weight: 600; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .plans { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .plans label { position: relative; cursor: pointer; border: 1px solid var(--border-2); border-radius: 12px; padding: 12px 14px; background: var(--surface-2); transition: border-color .2s, background .2s; }
+    .plans input { position: absolute; opacity: 0; pointer-events: none; }
+    .plans label:has(input:checked) { border-color: var(--accent); background: rgba(143, 176, 204, .07); box-shadow: 0 0 0 3px rgba(143, 176, 204, .12); }
+    .plans b { display: block; font-weight: 600; } .plans span { color: var(--muted); font-size: 13px; }
+    .legal { font-size: 12.5px; color: var(--faint); }
+    @media (max-width: 900px) { .reg { grid-template-columns: 1fr; } .reg-side { display: none; } }
+    @media (max-width: 480px) { .two { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="reg">
+    <aside class="reg-side">
+      <a class="logo" href="/" aria-label="East.dev"><img src="/brand/east-wordmark-light.png" alt="East.dev"></a>
+      <div>
+        <div class="eyebrow"><span class="pulse"></span><span><span class="td">14</span> días gratis</span></div>
+        <h1>Su equipo comercial, ordenado desde hoy.</h1>
+        <ul class="reg-list">
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>Sin tarjeta de crédito. Entra directo al CRM.</li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>Su empresa con su propia base de datos.</li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>Invite a su equipo y conecte WhatsApp cuando quiera.</li>
+        </ul>
+      </div>
+      <div class="muted" style="font-size:13px"><span class="tagline" style="display:block;margin-bottom:6px">East.dev · Conectando tecnologías</span>¿Ya tiene cuenta? <a href="/app" style="color:var(--text);text-decoration:underline;text-underline-offset:3px">Iniciar sesión</a></div>
+    </aside>
+    <main class="reg-main">
+      <form id="f" novalidate>
+        <a class="logo" href="/" style="margin-bottom:8px" aria-label="East.dev"><img src="/brand/east-wordmark-light.png" alt="East.dev"></a>
+        <h2>Crear cuenta</h2>
+        <p class="muted" style="margin:-6px 0 4px">Complete los datos y empiece a usar el CRM ahora.</p>
+        <div class="plans" id="plans"></div>
+        <label class="field"><span>Nombre de la empresa</span><input name="company" required autocomplete="organization" placeholder="Distribuidora Ejemplo S.A."></label>
+        <div class="two">
+          <label class="field"><span>Su nombre</span><input name="name" required autocomplete="name"></label>
+          <label class="field"><span>Teléfono</span><input name="phone" autocomplete="tel" placeholder="+595 981 000 000"></label>
+        </div>
+        <label class="field"><span>Email de trabajo</span><input name="email" type="email" required autocomplete="email"></label>
+        <label class="field"><span>Contraseña (mínimo 10 caracteres)</span><input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
+        <div class="err" id="err" role="alert"></div>
+        <button class="btn primary lg" id="go" type="submit">Crear cuenta y entrar
+          <svg class="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <p class="legal">Al crear la cuenta acepta los términos del servicio de East.dev. Sus datos se usan solo para operar su CRM.</p>
+      </form>
+    </main>
+  </div>
+  <script>
+  (() => {
+    const $ = (s) => document.querySelector(s);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const wanted = new URLSearchParams(location.search).get('plan');
+    fetch('/api/platform/plans').then((r) => r.json()).then((d) => {
+      document.querySelectorAll('.td').forEach((e) => (e.textContent = d.trial_days));
+      const self = Object.entries(d.plans).filter(([, p]) => p.price_usd != null);
+      const def = self.find(([k]) => k === wanted)?.[0] || self.find(([, p]) => p.featured)?.[0] || self[0]?.[0];
+      $('#plans').innerHTML = self.map(([k, p]) => `<label><input type="radio" name="plan" value="${esc(k)}" ${k === def ? 'checked' : ''}><b>${esc(p.name)}</b><span>US$ ${esc(p.price_usd)}/mes · ${esc(p.max_users)} usuarios</span></label>`).join('');
+    });
+    $('#f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (!f.reportValidity()) return;
+      const body = Object.fromEntries(new FormData(f));
+      const btn = $('#go'); btn.disabled = true; $('#err').textContent = '';
+      try {
+        const r = await fetch('/api/platform/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'No se pudo crear la cuenta');
+        location.href = d.redirect || '/app';
+      } catch (err) { $('#err').textContent = err.message; btn.disabled = false; }
+    });
+  })();
+  </script>
+</body>
+</html>
